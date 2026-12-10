@@ -9,17 +9,20 @@ from pydantic import BaseModel, Field
 
 from .. import live
 from ..announcement import player_announcement
-from ..auth import (automatic_player_client, clear_login_failures, ensure_login_allowed, player_token,
-                    record_login_failure, require_player, set_player_cookie, verify_password)
+from ..auth import (DEFAULT_USERNAME, automatic_player_client, clear_login_failures, ensure_login_allowed,
+                    has_role, player_token, record_login_failure, require_player, set_player_cookie,
+                    verify_credentials)
 from ..database import connect
 from ..display_control import display_config
 from ..version import __version__
-from .common import content_rows
+from ..playlist_sync import player_sync_state
+from .common import active_playlist_id, content_rows
 
 router = APIRouter()
 
 
 class PlayerPairRequest(BaseModel):
+    username: str = Field(default="", max_length=32)
     password: str = Field(min_length=1, max_length=200)
 
 
@@ -59,11 +62,14 @@ def player_bootstrap(request: Request, response: Response):
 
 @router.post("/api/player/pair")
 def pair_player(payload: PlayerPairRequest, request: Request, response: Response):
-    ensure_login_allowed(request)
-    if not verify_password(payload.password):
-        record_login_failure(request)
-        raise HTTPException(status_code=401, detail="Falsches Passwort")
-    clear_login_failures(request)
+    # Freischalten dürfen Redakteure und Administratoren (ohne Namen: "admin").
+    username = payload.username.strip() or DEFAULT_USERNAME
+    ensure_login_allowed(request, username)
+    user = verify_credentials(username, payload.password)
+    if not user or not has_role(user, "editor"):
+        record_login_failure(request, username)
+        raise HTTPException(status_code=401, detail="Benutzername oder Passwort falsch")
+    clear_login_failures(request, username)
     set_player_cookie(response)
     return {"token": player_token()}
 
@@ -76,4 +82,5 @@ def player_content(_: None = Depends(require_player)):
 @router.get("/api/player/config")
 def player_config(_: None = Depends(require_player)):
     return {"transition_ms": display_config().get("transition_ms", 4000), "live": live.player_state(),
-            "announcement": player_announcement(), "version": __version__}
+            "announcement": player_announcement(), "version": __version__,
+            "sync": player_sync_state(active_playlist_id())}

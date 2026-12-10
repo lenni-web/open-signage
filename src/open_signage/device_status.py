@@ -63,5 +63,6 @@ def local_device_status() -> dict:
         "application_update": {key: update.get(key) for key in ("status", "message", "started_at", "finished_at")},
         "remote_command": _last_remote_command(),
         "screenshot": _screenshot_status(),
+        "playlist_epoch": int(get_setting("playlist_epoch") or 0),
         "reported_at": datetime.now(UTC).isoformat(),
     }

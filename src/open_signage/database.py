@@ -123,9 +123,20 @@ def initialize() -> None:
                 value TEXT NOT NULL
             );
 
+            CREATE TABLE IF NOT EXISTS users (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+                role TEXT NOT NULL CHECK(role IN ('admin', 'editor', 'viewer')),
+                password_hash TEXT NOT NULL,
+                must_change_password INTEGER NOT NULL DEFAULT 0,
+                disabled INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                last_login TEXT
+            );
             CREATE TABLE IF NOT EXISTS admin_sessions (
                 token_hash TEXT PRIMARY KEY,
-                expires_at TEXT NOT NULL
+                expires_at TEXT NOT NULL,
+                user_id INTEGER REFERENCES users(id) ON DELETE CASCADE
             );
             CREATE TABLE IF NOT EXISTS login_attempts (
                 client_key TEXT PRIMARY KEY,
@@ -221,6 +232,12 @@ def initialize() -> None:
         }.items():
             if name not in media_columns:
                 connection.execute(f"ALTER TABLE media_library ADD COLUMN {name} {definition}")
+        session_columns = {row["name"] for row in connection.execute("PRAGMA table_info(admin_sessions)")}
+        if "user_id" not in session_columns:
+            connection.execute(
+                "ALTER TABLE admin_sessions ADD COLUMN user_id INTEGER REFERENCES users(id) ON DELETE CASCADE")
+        # Sitzungen aus der Zeit vor den Benutzerkonten gehören niemandem: einmal neu anmelden.
+        connection.execute("DELETE FROM admin_sessions WHERE user_id IS NULL")
         device_columns = {row["name"] for row in connection.execute("PRAGMA table_info(registered_devices)")}
         for name in ("status_json", "status_at", "pending_command", "pending_command_at", "screenshot_at"):
             if name not in device_columns:
@@ -233,6 +250,7 @@ def initialize() -> None:
             "schedule_enabled": "INTEGER NOT NULL DEFAULT 0", "schedule_start": "TEXT",
             "schedule_end": "TEXT", "schedule_weekdays": "TEXT",
             "schedule_daily_start": "TEXT", "schedule_daily_end": "TEXT",
+            "synchronized": "INTEGER NOT NULL DEFAULT 0",
         }.items():
             if name not in playlist_columns:
                 connection.execute(f"ALTER TABLE playlists ADD COLUMN {name} {definition}")

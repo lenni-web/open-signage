@@ -14,12 +14,13 @@ from .. import live
 from ..application_update import (request_update as request_application_update, update_status as
                                   application_update_status)
 from ..auth import (device_mode, get_setting, headless, lan_player_access_enabled, password_change_required,
-                    require_system_login, set_setting, verify_password)
+                    require_system_login, set_setting, verify_user_password)
 from ..backup import list_backups
 from ..database import connect, data_dir
 from ..device_status import local_device_status, player_status
 from ..display_control import (display_config, display_status, request_display_action,
                                save_display_config, schedule_analysis)
+from ..playlist_sync import epoch_state, now_ms
 from ..sync import (pairing_token, queue_device_command, request_screenshots, safe_sync_from_controller,
                     screenshot_path)
 from ..system_info import collect_system_info, local_ipv4_addresses
@@ -124,8 +125,11 @@ def display_overview(_: None = Depends(require_system_login)):
             "playlist_id": row["playlist_id"] if any(item["id"] == row["playlist_id"] for item in playlists) else None,
             "screenshot_at": row["screenshot_at"],
         })
+    state = epoch_state()
+    confirmed = sum(1 for item in displays if (item["status"] or {}).get("playlist_epoch") == state["epoch"])
     return {"enabled": True, "controller": local_device_status(), "controller_addresses": local_ipv4_addresses(),
-            "live": live.player_state(), "playlists": playlists, "displays": displays}
+            "live": live.player_state(), "playlists": playlists, "displays": displays,
+            "sync_start": {**state, "server_time": now_ms(), "confirmed": confirmed, "total": len(displays)}}
 
 
 @router.get("/api/system/displays/{device_id}/screenshot")
@@ -274,8 +278,8 @@ def get_device_settings(_: None = Depends(require_system_login)):
 
 
 @router.patch("/api/system/device")
-def update_device_settings(payload: DeviceSettings, _: None = Depends(require_system_login)):
-    if payload.role != device_mode() and not verify_password(payload.current_password):
+def update_device_settings(payload: DeviceSettings, user: dict = Depends(require_system_login)):
+    if payload.role != device_mode() and not verify_user_password(user, payload.current_password):
         raise HTTPException(status_code=400, detail="Für den Moduswechsel ist das aktuelle Administratorpasswort erforderlich")
     if payload.role == "display" and headless():
         raise HTTPException(status_code=422, detail="Ein Server ohne Bildschirm kann kein Display sein")
@@ -287,7 +291,7 @@ def update_device_settings(payload: DeviceSettings, _: None = Depends(require_sy
         set_setting("sync_pairing_code", payload.pairing_code.strip())
         set_setting("sync_device_token", "")
     live.write_config()
-    return get_device_settings(_)
+    return get_device_settings(user)
 
 
 @router.post("/api/system/device/sync")

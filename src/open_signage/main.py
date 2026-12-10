@@ -8,11 +8,12 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
 from . import forwarding, live, recordings
-from .auth import device_mode, get_setting, set_setting
+from .auth import device_mode, ensure_initial_admin, get_setting, set_setting
 from .backup import automatic_backup_if_due
 from .database import initialize, integrity_check_if_due
 from .routes import (announcement, content, forwarding as forwarding_routes, live as live_routes, media_library,
-                     pages, player, playlists, recordings as recording_routes, session, storage, sync, system)
+                     pages, player, playlists, recordings as recording_routes, session, storage, sync, system,
+                     users)
 from .routes.common import STATIC_DIR
 from .sync import poll_controller_command, report_status_to_controller, safe_sync_from_controller
 from .version import __version__
@@ -29,6 +30,7 @@ def cleanup_recordings() -> None:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     initialize()
+    ensure_initial_admin()
     if not get_setting("device_role"):
         install_mode = os.environ.get("OPEN_SIGNAGE_MODE", "standalone")
         set_setting("device_role", install_mode if install_mode in {"standalone", "controller", "display"} else "standalone")
@@ -75,5 +77,5 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="Open Signage", version=__version__, lifespan=lifespan)
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 for module in (pages, player, system, sync, storage, session, playlists, content, media_library, live_routes,
-               forwarding_routes, announcement, recording_routes):
+               forwarding_routes, announcement, recording_routes, users):
     app.include_router(module.router)

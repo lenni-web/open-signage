@@ -5,6 +5,24 @@ function showLogin() {
   document.querySelector("#admin-app").hidden = true;
 }
 
+// Elemente, die nur Administratoren brauchen; die Prüfung macht der Server, hier wird nur aufgeräumt.
+const ADMIN_ONLY_CARDS = ["#screen-settings-form", "#backup-create", "#device-form", "#display-control-form", "[data-system-action='restart_service']",
+  "#application-update", "#system-update", "#security-status"];
+let currentSession = { is_admin: true, can_edit: true };
+
+function applyRole(settings) {
+  currentSession = settings;
+  const isAdmin = settings.is_admin !== false;
+  document.body.dataset.role = settings.user ? settings.user.role : "admin";
+  document.querySelector("#current-user").textContent = settings.user ? `${settings.user.name} · ${settings.user.role_label}` : "";
+  document.querySelectorAll("[data-admin-only]").forEach(item => { item.hidden = !isAdmin; });
+  ADMIN_ONLY_CARDS.forEach((selector) => {
+    const card = document.querySelector(selector)?.closest("section.card, details.card");
+    if (card) card.hidden = !isAdmin;
+  });
+  document.querySelector("#read-only-note").hidden = settings.can_edit !== false;
+}
+
 function showApplication(settings) {
   document.querySelector("#login-screen").hidden = true;
   document.querySelector("#admin-app").hidden = false;
@@ -13,6 +31,7 @@ function showApplication(settings) {
   document.body.dataset.profile = settings.headless ? "server" : "kiosk";
   document.querySelector("#monitoring-title").textContent = settings.headless ? "Server-Monitoring" : "Player-Monitoring";
   applyDeviceMode(settings.device_mode || "standalone");
+  applyRole(settings);   // nach dem Gerätemodus, der Menüpunkte sonst wieder einblendet
   restorePageFromHash();
   if (settings.password_change_required) {
     notify("Bitte ändere jetzt das Initialpasswort unter Einstellungen.", true, 10000);
@@ -51,7 +70,9 @@ async function loadSettings() {
 }
 
 async function openSystemPage() {
-  await Promise.all([loadSystemInfo(), loadMonitoring(), loadUpdateStatus(), loadApplicationUpdateStatus(), loadStorage(), loadSecurityStatus(), loadDisplayOverview()]);
+  const loaders = [loadSystemInfo(), loadMonitoring(), loadStorage(), loadDisplayOverview()];
+  if (currentSession.is_admin) loaders.push(loadUpdateStatus(), loadApplicationUpdateStatus(), loadSecurityStatus());
+  await Promise.all(loaders);
 }
 
 function organizeAdministrationPages() {
@@ -59,6 +80,7 @@ function organizeAdministrationPages() {
   if (!settingsContent || settingsContent.childElementCount) return;
   [
     "#password-form",
+    "#users-card",
     "#backup-create",
     "#device-form",
     "#display-control-form",
@@ -70,7 +92,8 @@ function organizeAdministrationPages() {
 }
 
 async function openSettingsPage() {
-  await Promise.all([loadBackups(), loadDevice(), loadDisplayControl(), loadPlayerAccess()]);
+  if (!currentSession.is_admin) return;
+  await Promise.all([loadBackups(), loadDevice(), loadDisplayControl(), loadPlayerAccess(), loadUsers()]);
 }
 
 organizeAdministrationPages();
@@ -127,12 +150,12 @@ document.querySelectorAll(".nav-button").forEach((button) => {
 
 document.querySelector("#login-form").addEventListener("submit", async (event) => {
   event.preventDefault();
-  const password = new FormData(event.target).get("password");
+  const form = new FormData(event.target);
   try {
     const session = await api("/api/system/login", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ password }),
+      body: JSON.stringify({ username: form.get("username"), password: form.get("password") }),
     });
     event.target.reset();
     showApplication(session);

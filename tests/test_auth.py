@@ -49,9 +49,12 @@ def test_player_endpoints_require_device_token(tmp_path: Path, monkeypatch):
         token = client.get("/api/player/bootstrap").json()["token"]
         headers = {"Authorization": f"Bearer {token}"}
         assert client.get("/api/player/content", headers=headers).status_code == 200
-        assert client.get("/api/player/config", headers=headers).json() == {
+        config = client.get("/api/player/config", headers=headers).json()
+        sync = config.pop("sync")
+        assert config == {
             "transition_ms": 4000, "live": {"available": False, "takeover": False, "sound": True},
             "announcement": None, "version": __version__}
+        assert sync["enabled"] is False and isinstance(sync["server_time"], int)
         assert client.post(
             "/api/player/heartbeat", json={"state": "idle"}, headers=headers
         ).status_code == 204

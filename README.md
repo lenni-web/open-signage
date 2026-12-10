@@ -59,16 +59,17 @@ gesperrt. Außerdem kann ein
 Bildschirmname vergeben und ein Betriebssystemupdate gestartet werden.
 
 Die Anmeldung schützt die gesamte Verwaltungsoberfläche einschließlich der
-Inhalte-Seite. Nach fünf Fehlversuchen innerhalb von 15 Minuten wird die
-Client-Adresse für 15 Minuten gesperrt. Eine Anmeldung bleibt auch während eines
+Inhalte-Seite. Angemeldet wird mit Benutzername und Passwort; der erste Benutzer
+heißt `admin` und erhält das Initialpasswort. Nach fünf Fehlversuchen innerhalb
+von 15 Minuten werden Adresse und Benutzername für 15 Minuten gesperrt. Eine Anmeldung bleibt auch während eines
 Anwendungsneustarts gültig und läuft nach zwölf Stunden ab.
 
 Der Player authentifiziert sich mit einem automatisch erzeugten Geräteschlüssel.
 Der Kiosk auf dem Gerät selbst erhält ihn immer, Geräte aus privaten IPv4-/IPv6-
 Netzen standardmäßig ebenfalls ohne Anmeldung. Unter **Einstellungen →
 Sicherheit → Player-Zugriff** lässt sich diese LAN-Freigabe abschalten; andere
-Geräte müssen den Player dann einmalig mit dem Verwaltungspasswort
-freischalten. Mediendateien unter `/media` werden nach derselben Regel
+Geräte müssen den Player dann einmalig mit Name und Passwort eines Redakteurs
+oder Administrators freischalten. Mediendateien unter `/media` werden nach derselben Regel
 ausgeliefert: an berechtigte Player und angemeldete Verwaltungssitzungen, aber
 nicht an unbekannte Clients außerhalb lokaler Netze.
 
@@ -93,6 +94,50 @@ automatisch durchgeführt.
 
 Die Systeminformationen, Einstellungen und das Auslösen von Systemupdates sind
 nur mit einer gültigen Anmeldung erreichbar.
+
+### Benutzer und Rollen
+
+Unter **Einstellungen → Benutzer und Rollen** legen Administratoren weitere
+Konten an:
+
+| Rolle | Darf |
+|---|---|
+| Administrator | alles, auch Benutzer, Backups, Updates, Gerätemodus, Weiterleitung, Bildschirmname und Systemaktionen |
+| Redakteur | Inhalte, Mediathek, Playlists, Live-Übernahme, Sofortmeldung und Display-Playlists ändern |
+| Betrachter | alles ansehen, nichts ändern; nur das eigene Passwort |
+
+Der letzte aktive Administrator kann nicht herabgestuft, gesperrt oder gelöscht
+werden; niemand kann sich selbst sperren oder löschen. Ein neues Passwort oder
+eine Sperre beendet die anderen Sitzungen des Benutzers. Benutzer gelten je
+Gerät: Ein Display übernimmt sie nicht vom Controller. Nach dem Update von einer
+Version vor 0.27 gehört das bisherige Verwaltungspasswort dem Benutzer `admin`.
+
+**Passwort vergessen:** Auf dem Gerät als root ausführen:
+
+```bash
+sudo -u open-signage OPEN_SIGNAGE_DATA_DIR=/var/lib/open-signage /opt/open-signage/.venv/bin/python -m open_signage.reset_admin
+```
+
+Das setzt `admin` auf ein neues Zufallspasswort zurück (Änderung bei der
+nächsten Anmeldung erforderlich); andere Benutzer bleiben unverändert.
+
+### Synchrone Playlists
+
+Unter **Inhalte → Playlists verwalten** schaltet **Synchron** eine Playlist so,
+dass alle Displays zur selben Zeit dieselbe Folie zeigen. Jedes Gerät rechnet
+die aktuelle Folie aus Uhrzeit und gemeinsamem Startzeitpunkt aus; der Player
+gleicht zusätzlich die Uhr des Servers ab.
+
+- Alle Inhalte brauchen eine feste Anzeigedauer: Videos dürfen nicht „bis zum
+  Ende“ laufen, Live-Inhalte sind nicht erlaubt. Fehlt das, setzt der synchrone
+  Ablauf aus, und die Playlist zeigt den Grund.
+- Alle Geräte brauchen eine per NTP synchronisierte Uhr (auf dem Raspberry Pi
+  Standard).
+- **Synchrone Playlists gemeinsam neu beginnen** (bei den Playlists und in der
+  Display-Übersicht) startet alle Displays 30 Sekunden später gemeinsam bei der
+  ersten Folie. Bis dahin läuft der bisherige Takt weiter. Displays erhalten
+  den Startzeitpunkt mit der 10-Sekunden-Abfrage beim Controller; die
+  Display-Übersicht zeigt, wie viele ihn schon übernommen haben.
 
 ### Playlists exportieren und importieren
 
@@ -432,7 +477,7 @@ eintragen. OBS sendet anschließend an `http://<hostname>.local:8889/live/whip`.
 2. Den Mini-PC wie oben installieren und das Backup dort unter **Einstellungen →
    Backup wiederherstellen** einspielen. Danach unter **Einstellungen →
    Systemaktionen** Open Signage neu starten.
-3. Das Backup enthält Inhalte, Medien, Einstellungen, Verwaltungspasswort,
+3. Das Backup enthält Inhalte, Medien, Einstellungen, Benutzer mit Passwörtern,
    OBS-Token und die gekoppelten Displays samt Geräte-Tokens. Auf jedem Display
    genügt es daher, die Controller-Adresse auf den Mini-PC zu ändern; ein
    erneutes Koppeln ist nicht nötig.

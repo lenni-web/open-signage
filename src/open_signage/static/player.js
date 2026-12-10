@@ -27,6 +27,10 @@ const DECODE_TIMEOUT_MS = 5000;
 const READY_TIMEOUT_MS = 15000;
 const WATCHDOG_GRACE_MS = 30000;
 let lastAdvanceAt = Date.now();
+// Synchrone Playlist: Folie und Wechselzeitpunkt ergeben sich aus Uhrzeit und gemeinsamem Startzeitpunkt.
+let syncConfig = { enabled: false, epoch: 0, previous_epoch: 0, offset: 0 };
+let syncTimer;
+const SYNC_LEAD_MS = 6000;
 
 function sendHeartbeat(state = playerState, error = playerError) {
   playerState = state;
@@ -133,7 +137,9 @@ function transitionTo(elements, ready, options = {}) {
     element.classList.add("player-preparing");
     stage.append(element);
   });
-  withTimeout(ready, READY_TIMEOUT_MS).then((result) => {
+  withTimeout(ready, READY_TIMEOUT_MS).then(result => (options.startAt
+    ? new Promise(resolve => window.setTimeout(() => resolve(result), Math.max(0, options.startAt - Date.now())))
+    : result)).then((result) => {
     if (result === "timeout") sendHeartbeat("error", "Inhalt wurde nicht rechtzeitig bereit und wird ohne Vorbereitung gezeigt.");
     if (generation !== transitionGeneration) {
       nextElements.forEach(element => element.remove());
@@ -144,6 +150,7 @@ function transitionTo(elements, ready, options = {}) {
     }
     activeHls = options.hls || null;
     activeLive = options.live || null;
+    options.beforeVisible?.();
     window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
       previousElements.forEach(element => element.classList.add("player-leaving"));
     }));
@@ -206,11 +213,14 @@ function advance() {
   lastAdvanceAt = Date.now();
   if (liveTakeoverActive) return;
   if (!items.length) return showPlaceholder();
+  if (syncActive()) return syncStep();
   currentIndex = (currentIndex + 1) % items.length;
   show(items[currentIndex]);
 }
 
-function show(item) {
+// options.startAt: lokale Uhrzeit, zu der die Folie erscheinen soll (synchroner Ablauf).
+// options.slideStart: lokale Uhrzeit, zu der die Folie planmäßig begann; Videos springen an diese Stelle.
+function show(item, options = {}) {
   window.clearTimeout(timer);
   window.clearTimeout(reconnectTimer);
   const previousItem = currentItem;
@@ -233,7 +243,6 @@ function show(item) {
   } else if (item.kind === "video") {
     element = document.createElement("video");
     element.src = item.source;
-    element.autoplay = true;
     element.muted = item.muted;
     element.playsInline = true;
     element.addEventListener("ended", advance, { once: true });
@@ -241,7 +250,19 @@ function show(item) {
       sendHeartbeat("error", "Video konnte nicht abgespielt werden.");
       advance();
     }, { once: true });
-    ready = waitForVideoFrame(element);
+    if (options.slideStart) {
+      // Synchron: erst puffern, dann zum gemeinsamen Zeitpunkt an der richtigen Stelle starten.
+      element.preload = "auto";
+      ready = waitForEvent(element, "canplay", 10000);
+      const video = element;
+      options.beforeVisible = () => {
+        video.currentTime = Math.max(0, (Date.now() - options.slideStart) / 1000);
+        video.play().catch(() => {});
+      };
+    } else {
+      element.autoplay = true;
+      ready = waitForVideoFrame(element);
+    }
   } else if (item.kind === "website") {
     element = document.createElement("iframe");
     element.src = item.source;
@@ -302,7 +323,7 @@ function show(item) {
     }
     element.dataset.slideClasses = `align-${align} position-${vertical} font-${font} size-${size} template-${template}`;
   } else if (item.kind === "stream") {
-    showStream(item);
+    showStream(item, options);
     return;
   } else if (item.kind === "live") {
     if (activeLive && previousItem?.kind === "live" && previousItem.id === item.id) {
@@ -327,14 +348,14 @@ function show(item) {
   const layer = document.createElement("div");
   layer.className = "player-layer";
   layer.append(element);
-  transitionTo(layer, ready, { onVisible: () => {
-    if (!(item.kind === "video" && item.play_to_end)) {
+  transitionTo(layer, ready, { startAt: options.startAt, beforeVisible: options.beforeVisible, onVisible: () => {
+    if (!syncActive() && !(item.kind === "video" && item.play_to_end)) {
       timer = window.setTimeout(advance, item.duration_seconds * 1000);
     }
   } });
 }
 
-function showStream(item) {
+function showStream(item, options = {}) {
   window.clearTimeout(timer);
   window.clearTimeout(reconnectTimer);
   const video = document.createElement("video");
@@ -409,8 +430,8 @@ function showStream(item) {
     const layer = document.createElement("div");
     layer.className = "player-layer";
     layer.append(video, status);
-    transitionTo(layer, ready, { hls: streamHls, onVisible: () => {
-      timer = window.setTimeout(advance, item.duration_seconds * 1000);
+    transitionTo(layer, ready, { hls: streamHls, startAt: options.startAt, onVisible: () => {
+      if (!syncActive()) timer = window.setTimeout(advance, item.duration_seconds * 1000);
     } });
     return;
   } else {
@@ -419,8 +440,8 @@ function showStream(item) {
   const layer = document.createElement("div");
   layer.className = "player-layer";
   layer.append(video, status);
-  transitionTo(layer, ready, { onVisible: () => {
-    timer = window.setTimeout(advance, item.duration_seconds * 1000);
+  transitionTo(layer, ready, { startAt: options.startAt, onVisible: () => {
+    if (!syncActive()) timer = window.setTimeout(advance, item.duration_seconds * 1000);
   } });
 }
 
@@ -478,10 +499,80 @@ function showLive(item) {
   } });
 }
 
+function syncActive() {
+  return syncConfig.enabled && items.length > 0;
+}
+
+// Welche Folie ist zur Zeit nowMs (Serveruhr) dran? Reine Rechnung, ohne Seiteneffekte.
+// Vor einem neuen gemeinsamen Start läuft der bisherige Takt weiter; zum Startzeitpunkt
+// beginnen alle bei der ersten Folie.
+function syncPosition(list, nowMs, config) {
+  const durations = list.map(item => Math.max(1, Number(item.duration_seconds) || 10) * 1000);
+  const total = durations.reduce((sum, value) => sum + value, 0);
+  const beforeStart = nowMs < config.epoch;
+  const epoch = beforeStart ? config.previous_epoch : config.epoch;
+  let elapsed = ((nowMs - epoch) % total + total) % total;
+  let index = 0;
+  while (elapsed >= durations[index]) { elapsed -= durations[index]; index += 1; }
+  let boundary = nowMs - elapsed + durations[index];
+  let nextIndex = (index + 1) % list.length;
+  if (beforeStart && boundary >= config.epoch) { boundary = config.epoch; nextIndex = 0; }
+  return { index, nextIndex, elapsedMs: elapsed, durationMs: durations[index], boundary };
+}
+
+function syncStep() {
+  window.clearTimeout(syncTimer);
+  window.clearTimeout(timer);
+  if (liveTakeoverActive || !syncActive()) return;
+  const serverNow = Date.now() + syncConfig.offset;
+  const position = syncPosition(items, serverNow, syncConfig);
+  const item = items[position.index];
+  if (position.index !== currentIndex || currentItem?.id !== item.id) {
+    currentIndex = position.index;
+    show(item, { slideStart: Date.now() - position.elapsedMs });
+  }
+  lastAdvanceAt = Date.now();
+  // Die nächste Folie rechtzeitig vorbereiten und genau zum Wechselzeitpunkt zeigen.
+  const lead = Math.min(SYNC_LEAD_MS, position.durationMs / 2);
+  const boundaryLocal = () => position.boundary - syncConfig.offset;
+  syncTimer = window.setTimeout(() => {
+    if (liveTakeoverActive || !syncActive() || items[position.nextIndex] === undefined) return syncStep();
+    const next = items[position.nextIndex];
+    const repeatsStill = position.nextIndex === position.index && next.kind !== "video";
+    if (!repeatsStill) {
+      currentIndex = position.nextIndex;
+      show(next, { startAt: boundaryLocal(), slideStart: boundaryLocal() });
+    }
+    syncTimer = window.setTimeout(syncStep, Math.max(0, boundaryLocal() - Date.now()) + 100);
+  }, Math.max(0, boundaryLocal() - lead - Date.now()));
+}
+
+function applySyncConfig(sync, sentAt, receivedAt) {
+  if (!sync || typeof sync !== "object") return;
+  const wasActive = syncActive();
+  const previousEpochs = `${syncConfig.epoch}/${syncConfig.previous_epoch}`;
+  if (Number.isFinite(sync.server_time)) {
+    // Serverzeit minus Uhr dieses Geräts, um die halbe Laufzeit der Anfrage berichtigt.
+    syncConfig.offset = sync.server_time - Math.round((sentAt + receivedAt) / 2);
+  }
+  syncConfig.enabled = sync.enabled === true;
+  syncConfig.epoch = Number(sync.epoch) || 0;
+  syncConfig.previous_epoch = Number(sync.previous_epoch) || 0;
+  const epochsChanged = previousEpochs !== `${syncConfig.epoch}/${syncConfig.previous_epoch}`;
+  if (syncActive() && (!wasActive || epochsChanged)) {
+    syncStep();
+  } else if (wasActive && !syncActive()) {
+    // Zurück zum normalen Ablauf: die aktuelle Folie läuft noch kurz, dann geht es weiter.
+    window.clearTimeout(syncTimer);
+    window.clearTimeout(timer);
+    timer = window.setTimeout(advance, 3000);
+  }
+}
+
 // Letzte Absicherung: Steht eine Folie viel länger als ihre Anzeigedauer, geht es weiter.
 // Videos mit „Bis Ende“ und Live-Übertragungen dürfen länger laufen.
 function checkStalledPlayback() {
-  if (liveTakeoverActive || !items.length || !currentItem) return;
+  if (liveTakeoverActive || !items.length || !currentItem || syncActive()) return;
   if (currentItem.kind === "live" || (currentItem.kind === "video" && currentItem.play_to_end)) {
     const video = stage.querySelector("video");
     if (video && !video.paused && !video.ended) return;
@@ -530,6 +621,13 @@ async function refreshPlaylist() {
       try { localStorage.setItem(CACHE_KEY, JSON.stringify(nextItems)); } catch (_) {}
       playlistSignature = nextSignature;
       const preservedIndex = items.findIndex(item => item.id === currentId);
+      if (syncActive()) {
+        // Synchron zählt nur die Uhr: eine noch passende Folie bleibt stehen, sonst wird gesprungen.
+        currentIndex = preservedIndex;
+        await preloadPlaylist(items, Math.max(0, preservedIndex));
+        syncStep();
+        return;
+      }
       currentIndex = preservedIndex >= 0 ? preservedIndex - 1 : -1;
       const nextIndex = preservedIndex >= 0 ? preservedIndex : 0;
       await preloadPlaylist(items, nextIndex);
@@ -557,11 +655,13 @@ function reloadForNewVersion(serverVersion) {
 
 async function refreshPlayerConfig() {
   try {
+    const sentAt = Date.now();
     const response = await fetch("/api/player/config", {
       cache: "no-store", headers: { "Authorization": `Bearer ${playerToken}` },
     });
     if (!response.ok) return;
     const config = await response.json();
+    applySyncConfig(config.sync, sentAt, Date.now());
     if (Number.isInteger(config.transition_ms) && config.transition_ms >= 1000 && config.transition_ms <= 6000) {
       transitionMs = config.transition_ms;
     }
@@ -610,7 +710,10 @@ document.querySelector("#player-pair-form").addEventListener("submit", async eve
   try {
     const response = await fetch("/api/player/pair", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ password: new FormData(event.target).get("password") }),
+      body: JSON.stringify({
+        username: new FormData(event.target).get("username"),
+        password: new FormData(event.target).get("password"),
+      }),
     });
     const body = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(body.detail || "Freischaltung fehlgeschlagen");

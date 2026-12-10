@@ -8,7 +8,7 @@ from open_signage.version import __version__
 from helpers import PROJECT_ROOT
 
 
-ADMIN_SCRIPTS = ("core", "content", "library", "playlists", "live", "forwarding", "display", "system", "session")
+ADMIN_SCRIPTS = ("core", "content", "library", "playlists", "live", "forwarding", "display", "system", "users", "session")
 
 
 def admin_scripts() -> str:
@@ -141,3 +141,12 @@ def test_admin_keeps_the_open_page_across_reloads():
     # Erst nach dem Gerätemodus wiederherstellen, damit ausgeblendete Seiten nicht geöffnet werden.
     assert show_application.index("applyDeviceMode(") < show_application.index("restorePageFromHash();")
     assert "!button.hidden && button.offsetParent !== null" in session
+
+
+def test_player_and_admin_contain_synchronized_playback():
+    player = (PROJECT_ROOT / "src/open_signage/static/player.js").read_text(encoding="utf-8")
+    admin = (PROJECT_ROOT / "src/open_signage/static/admin.html").read_text(encoding="utf-8")
+    assert "function syncPosition(" in player and "function syncStep(" in player
+    assert "boundary >= config.epoch" in player   # zum Startzeitpunkt beginnt die erste Folie
+    assert admin.count("data-sync-restart") == 2
+    assert "togglePlaylistSync" in admin_scripts()

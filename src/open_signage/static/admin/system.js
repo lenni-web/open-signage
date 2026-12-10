@@ -295,6 +295,18 @@ function renderDisplayTile(display, controllerVersion, playlists = []) {
   return tile;
 }
 
+// Gemeinsamer Neubeginn: Startzeitpunkt und wie viele Displays ihn schon übernommen haben.
+function renderSyncStart(start) {
+  const target = document.querySelector("#display-overview-sync");
+  const recent = start && start.epoch && start.server_time - start.epoch < 10 * 60 * 1000;
+  target.hidden = !recent;
+  if (!recent) return;
+  const at = new Date(start.epoch).toLocaleTimeString("de-DE");
+  const seconds = Math.ceil((start.epoch - start.server_time) / 1000);
+  const when = seconds > 0 ? `in ${seconds} s (${at})` : `um ${at}`;
+  target.textContent = `Gemeinsamer Neubeginn ${when} · ${start.confirmed} von ${start.total} Displays haben den Startzeitpunkt übernommen`;
+}
+
 async function loadDisplayOverview() {
   try {
     const overview = await api("/api/system/displays");
@@ -313,6 +325,7 @@ async function loadDisplayOverview() {
     document.querySelector("#display-overview-controller").textContent = controller.length
       ? `Dieser Controller: ${controller.join(" · ")}` : "";
     document.querySelector("#display-overview-list").replaceChildren(...tiles);
+    renderSyncStart(overview.sync_start);
   } catch (error) { notify(error.message, true); }
 }
 

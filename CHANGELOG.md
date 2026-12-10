@@ -8,6 +8,38 @@ Die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### Hinzugefügt
+
+- Benutzerkonten mit Rollen: **Administrator** (alles), **Redakteur** (Inhalte,
+  Mediathek, Playlists, Live, Sofortmeldung und Display-Playlists ändern) und
+  **Betrachter** (nur ansehen). Verwaltung unter **Einstellungen → Benutzer und
+  Rollen**; der letzte aktive Administrator kann nicht herabgestuft, gesperrt
+  oder gelöscht werden, niemand kann sich selbst sperren oder löschen.
+- Notfallzugang `python -m open_signage.reset_admin` setzt den Administrator
+  `admin` mit neuem Zufallspasswort zurück.
+- Synchrone Playlists: Unter **Playlists verwalten → Synchron** zeigen alle
+  Displays zur selben Zeit dieselbe Folie mit festem Wechseltakt. Voraussetzung
+  sind feste Anzeigedauern (keine Videos „bis zum Ende“, keine Live-Inhalte)
+  und per NTP synchronisierte Uhren; sonst setzt der synchrone Ablauf mit
+  Hinweis aus.
+- **Synchrone Playlists gemeinsam neu beginnen** (Playlists und
+  Display-Übersicht): Alle Displays starten 30 Sekunden später gemeinsam bei
+  der ersten Folie; die Display-Übersicht zeigt, wie viele den Startzeitpunkt
+  schon übernommen haben.
+
+### Geändert
+
+- Die Anmeldung fragt Benutzername und Passwort. Das bisherige
+  Verwaltungspasswort gehört nach dem Update dem Benutzer `admin`; ohne
+  Benutzernamen gilt weiterhin `admin`. **Alle müssen sich nach dem Update
+  einmal neu anmelden.**
+- Die Sperre nach fünf Fehlversuchen gilt je Adresse und Benutzername.
+- Einen Player im Netz schalten Redakteure oder Administratoren mit Name und
+  Passwort frei.
+- Das OBS-Token sehen nur noch Administratoren.
+- Benutzer gelten je Gerät und werden nicht vom Controller auf Displays
+  übertragen.
+
 ## [0.26.1] – 2026-11-26
 
 ### Geändert

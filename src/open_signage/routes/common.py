@@ -10,6 +10,7 @@ from urllib.parse import urlparse
 from fastapi import HTTPException
 
 from ..database import connect, media_dir
+from ..playlist_sync import sync_problems
 
 PACKAGE_DIR = Path(__file__).parents[1]
 STATIC_DIR = PACKAGE_DIR / "static"
@@ -115,6 +116,8 @@ def serialize_playlist(row) -> dict:
     item["schedule_enabled"] = bool(item["schedule_enabled"])
     item["schedule_weekdays"] = json.loads(item["schedule_weekdays"] or "[]")
     item["effective"] = item["id"] == active_playlist_id()
+    item["synchronized"] = bool(item.get("synchronized"))
+    item["sync_problems"] = sync_problems(item["id"])
     return item
 
 

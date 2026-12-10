@@ -622,3 +622,7 @@ form progress { width: 100%; height: 12px; }
   .display-schedule-row .display-schedule-remove { grid-column: 1 / -1; }
   #text-preview-dialog { width: calc(100vw - 16px); padding: 8px; }
 }
+
+/* Rollen: Hinweis für Betrachter (nur Ansicht) */
+.read-only-note { margin: 0 0 12px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel); font-weight: 600; }
+#user-list select { width: auto; }

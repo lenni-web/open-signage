@@ -119,7 +119,7 @@ function renderLive(status) {
   }
   document.querySelector("#live-server-url").textContent =
     `http://${window.location.hostname}:${status.publish_port}${status.publish_path}`;
-  document.querySelector("#live-token").textContent = status.publish_token;
+  document.querySelector("#live-token").textContent = status.publish_token || "nur für Administratoren sichtbar";
 }
 
 async function loadLive() {

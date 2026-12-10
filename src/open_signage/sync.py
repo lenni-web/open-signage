@@ -18,6 +18,7 @@ from .database import connect, data_dir, media_dir
 from .device_status import local_device_status
 from .display_control import display_config, request_display_action, save_display_config
 from .media_files import file_sha256, referenced_media_files, remember_sha256
+from .playlist_sync import apply_epoch_state, epoch_state
 
 SYNCED_TABLES = ("playlists", "media_library", "content")
 SCREENSHOT_HELPER = Path("/usr/local/sbin/open-signage-screenshot")
@@ -187,6 +188,9 @@ def poll_controller_command() -> dict | None:
         response = _request_json(urljoin(controller, "api/sync/commands"), token=token)
     except (OSError, ValueError, urllib.error.URLError):
         return None
+    if apply_epoch_state(response.get("playlist_epoch")):
+        # Neuer gemeinsamer Startzeitpunkt: sofort melden, damit die Übersicht „bereit“ zeigt.
+        report_status_to_controller()
     if response.get("screenshot") is True:
         # Die Display-Übersicht ist geöffnet: Status und Bildschirmfoto im 10-Sekunden-Takt
         # statt nur minütlich, damit „Läuft gerade“ zum Foto passt.
@@ -245,6 +249,7 @@ def snapshot(device_id: str | None = None) -> dict:
             files[name] = {"size": path.stat().st_size, "sha256": file_sha256(path)}
     return {"format": 1, "generated_at": datetime.now(UTC).isoformat(),
             "settings": {"screen_name": screen_name()}, "display_control": display_config(),
+            "playlist_epoch": epoch_state(),
             "live": {"read_password": live.read_password()},
             "playlists": playlists, "media": media, "content": content, "files": files}
 
@@ -314,6 +319,7 @@ def sync_from_controller() -> dict:
     removed_files = remove_unreferenced_media()
     set_setting("screen_name", data.get("settings", {}).get("screen_name", "Open Signage"))
     save_display_config(data.get("display_control") or display_config())
+    apply_epoch_state(data.get("playlist_epoch"))
     read_password = (data.get("live") or {}).get("read_password")
     if read_password: set_setting("live_read_password", read_password)
     live.write_config()

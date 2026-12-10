@@ -15,6 +15,7 @@ from pydantic import BaseModel, Field
 from starlette.background import BackgroundTask
 
 from ..auth import require_system_login
+from ..playlist_sync import restart_together, sync_problems
 from ..database import connect, data_dir, media_dir
 from ..playlist_transfer import MAX_ARCHIVE_BYTES, TransferError, export_playlist, import_playlist
 from .media_library import download_name
@@ -25,6 +26,10 @@ router = APIRouter()
 
 class PlaylistCreate(BaseModel):
     name: str = Field(min_length=1, max_length=100)
+
+
+class PlaylistSyncUpdate(BaseModel):
+    synchronized: bool
 
 
 class PlaylistScheduleUpdate(BaseModel):
@@ -67,6 +72,28 @@ def update_playlist_schedule(playlist_id: int, payload: PlaylistScheduleUpdate, 
              payload.schedule_daily_end, playlist_id))
     with connect() as connection:
         return serialize_playlist(connection.execute("SELECT playlists.*, (SELECT COUNT(*) FROM content WHERE playlist_id=playlists.id) content_count FROM playlists WHERE id=?", (playlist_id,)).fetchone())
+
+
+@router.patch("/api/playlists/{playlist_id}/sync")
+def update_playlist_sync(playlist_id: int, payload: PlaylistSyncUpdate, _: dict = Depends(require_system_login)):
+    """Schaltet den synchronen Ablauf ein oder aus (gleiche Folie zur gleichen Zeit auf allen Playern)."""
+    with connect() as connection:
+        if not connection.execute("SELECT 1 FROM playlists WHERE id = ?", (playlist_id,)).fetchone():
+            raise HTTPException(status_code=404, detail="Playlist nicht gefunden")
+    problems = sync_problems(playlist_id)
+    if payload.synchronized and problems:
+        raise HTTPException(status_code=422, detail="Synchron nicht möglich: " + " ".join(problems))
+    with connect() as connection:
+        connection.execute("UPDATE playlists SET synchronized = ? WHERE id = ?", (int(payload.synchronized), playlist_id))
+        row = connection.execute("SELECT playlists.*, (SELECT COUNT(*) FROM content WHERE playlist_id=playlists.id) "
+                                 "content_count FROM playlists WHERE id=?", (playlist_id,)).fetchone()
+    return serialize_playlist(row)
+
+
+@router.post("/api/playlists/sync/restart")
+def restart_synchronized_playlists(_: dict = Depends(require_system_login)):
+    """Alle synchronen Playlists beginnen in 30 Sekunden gemeinsam bei der ersten Folie."""
+    return restart_together()
 
 
 @router.post("/api/playlists", status_code=201)

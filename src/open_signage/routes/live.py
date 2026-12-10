@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
 from .. import live
-from ..auth import automatic_player_client, require_player, require_system_login
+from ..auth import automatic_player_client, has_role, require_player, require_system_login
 
 router = APIRouter()
 
@@ -41,13 +41,14 @@ def require_live_player(request: Request) -> None:
 
 
 @router.get("/api/live")
-def get_live(_: None = Depends(require_system_login)):
+def get_live(user: dict = Depends(require_system_login)):
     return {
         **live.local_state(),
         "server_installed": live.server_installed(),
         "publish_path": f"/{live.LIVE_PATH}/whip",
         "publish_port": live.WEBRTC_PORT,
-        "publish_token": f"obs:{live.publish_password()}",
+        # Das OBS-Token ist ein Passwort: nur Administratoren sehen es.
+        "publish_token": f"obs:{live.publish_password()}" if has_role(user, "admin") else "",
     }
 
 

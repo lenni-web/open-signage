@@ -13,7 +13,16 @@ function renderPlaylists() {
   playlists.forEach((playlist) => {
     const row = document.createElement("article");
     const label = document.createElement("span");
-    label.textContent = `${playlist.name} · ${playlist.content_count} Inhalte${playlist.active ? " · manuell aktiv" : ""}${playlist.effective ? " · aktuell angezeigt" : ""}${playlist.schedule_enabled ? " · geplant" : ""}`;
+    const syncPaused = playlist.synchronized && playlist.sync_problems.length;
+    label.textContent = `${playlist.name} · ${playlist.content_count} Inhalte${playlist.active ? " · manuell aktiv" : ""}${playlist.effective ? " · aktuell angezeigt" : ""}${playlist.schedule_enabled ? " · geplant" : ""}${playlist.synchronized ? (syncPaused ? " · synchron ausgesetzt" : " · synchron") : ""}`;
+    if (syncPaused) label.title = playlist.sync_problems.join(" ");
+    const sync = document.createElement("button");
+    sync.className = "secondary";
+    sync.textContent = playlist.synchronized ? "Synchron ✓" : "Synchron";
+    sync.title = playlist.sync_problems.length
+      ? playlist.sync_problems.join(" ")
+      : "Alle Displays zeigen zur selben Zeit dieselbe Folie (Uhren per NTP synchronisiert).";
+    sync.addEventListener("click", () => togglePlaylistSync(playlist));
     const schedule = document.createElement("button");
     schedule.className = "secondary";
     schedule.textContent = playlist.schedule_enabled ? "Zeitplan ✓" : "Zeitplan";
@@ -38,11 +47,34 @@ function renderPlaylists() {
     });
     const actions = document.createElement("div");
     actions.className = "playlist-actions";
-    actions.append(schedule, exportLink, button);
+    actions.append(schedule, sync, exportLink, button);
     row.append(label, actions);
     list.append(row);
   });
 }
+
+async function togglePlaylistSync(playlist) {
+  try {
+    await api(`/api/playlists/${playlist.id}/sync`, {
+      method: "PATCH", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ synchronized: !playlist.synchronized }),
+    });
+    await loadPlaylists();
+    notify(playlist.synchronized ? "Synchroner Ablauf ausgeschaltet"
+      : "Synchroner Ablauf eingeschaltet – alle Geräte brauchen eine per NTP synchronisierte Uhr.", false, 6000);
+  } catch (error) { notify(error.message, true, 8000); }
+}
+
+async function restartSynchronizedPlaylists() {
+  if (!window.confirm("Alle synchronen Playlists in 30 Sekunden gemeinsam bei der ersten Folie beginnen?")) return;
+  try {
+    const state = await api("/api/playlists/sync/restart", { method: "POST" });
+    notify(`Gemeinsamer Start um ${new Date(state.epoch).toLocaleTimeString("de-DE")}`, false, 6000);
+    if (typeof loadDisplayOverview === "function" && !document.querySelector("#display-overview").hidden) loadDisplayOverview();
+  } catch (error) { notify(error.message, true); }
+}
+
+document.querySelectorAll("[data-sync-restart]").forEach(button => button.addEventListener("click", restartSynchronizedPlaylists));
 
 async function loadPlaylists() {
   try {

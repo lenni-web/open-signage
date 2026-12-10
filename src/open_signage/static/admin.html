@@ -12,10 +12,13 @@
     <section class="card auth-card">
       <span class="eyebrow">Open Signage Verwaltung</span>
       <h1>Anmelden</h1>
-      <p>Bitte gib das Verwaltungspasswort ein.</p>
+      <p>Bitte melde dich mit deinem Benutzernamen und Passwort an.</p>
       <form id="login-form">
+        <label>Benutzername
+          <input name="username" autocomplete="username" value="admin" required autofocus>
+        </label>
         <label>Passwort
-          <input name="password" type="password" autocomplete="current-password" required autofocus>
+          <input name="password" type="password" autocomplete="current-password" required>
         </label>
         <button>Anmelden</button>
       </form>
@@ -29,16 +32,18 @@
       <h1>Open Signage</h1>
     </div>
     <div class="header-actions">
+      <span id="current-user" class="version" title="Angemeldeter Benutzer und Rolle"></span>
       <span id="app-version" class="version" title="Installierte Open-Signage-Version">v…</span>
       <a class="button secondary" href="/player" target="_blank">Player öffnen</a>
       <button id="logout" class="secondary">Abmelden</button>
     </div>
   </header>
+  <p id="read-only-note" class="read-only-note" hidden>Angemeldet als Betrachter: nur Ansicht, Änderungen sind gesperrt.</p>
 
   <nav class="admin-nav" aria-label="Verwaltung">
     <button class="nav-button active" data-page="content-page">Inhalte</button>
     <button class="nav-button" data-page="library-page">Mediathek</button>
-    <button class="nav-button" data-page="forwarding-page">Livestream</button>
+    <button class="nav-button" data-page="forwarding-page" data-admin-only>Livestream</button>
     <button class="nav-button" data-page="settings-page">Einstellungen</button>
     <button class="nav-button" data-page="system-page">System</button>
   </nav>
@@ -56,6 +61,11 @@
     <details>
       <summary>Playlists verwalten</summary>
       <div id="playlist-list" class="playlist-list"></div>
+      <div class="form-actions">
+        <button type="button" class="secondary" data-sync-restart>Synchrone Playlists gemeinsam neu beginnen</button>
+      </div>
+      <small>„Synchron“: Alle Displays zeigen zur selben Zeit dieselbe Folie. Voraussetzung: jedes Video hat eine
+        feste Anzeigedauer, es gibt keine Live-Inhalte, und alle Geräte haben eine per NTP synchronisierte Uhr.</small>
       <form id="playlist-import-form" class="playlist-import">
         <label>Playlist importieren
           <input name="file" type="file" accept=".zip,application/zip" required>
@@ -535,7 +545,9 @@
         <div class="forwarding-actions display-overview-actions">
           <button type="button" class="secondary" data-display-command="application_update">Alle Displays aktualisieren</button>
           <button type="button" class="secondary" data-display-command="reboot">Alle Displays neu starten</button>
+          <button type="button" class="secondary" data-sync-restart>Synchrone Playlists gemeinsam neu beginnen</button>
         </div>
+        <p id="display-overview-sync" class="display-overview-summary" hidden></p>
         <div id="display-overview-list" class="display-overview-list"></div>
       </section>
       <details class="card system-overview collapsible-card">
@@ -556,17 +568,47 @@
           </label>
           <button>Passwort ändern</button>
         </form>
+        <div data-admin-only>
         <h2>Player-Zugriff</h2>
         <form id="player-access-form">
           <label class="inline-check">
             <input name="lan_access" type="checkbox" checked>
             <span>Player im ganzen lokalen Netz ohne Freischaltung erlauben</span>
           </label>
-          <small>Ist dies ausgeschaltet, muss jedes andere Gerät den Player einmalig mit dem
-            Verwaltungspasswort freischalten. Der Kiosk auf diesem Gerät ist immer berechtigt.
+          <small>Ist dies ausgeschaltet, muss jedes andere Gerät den Player einmalig mit Benutzername
+            und Passwort eines Redakteurs oder Administrators freischalten. Der Kiosk auf diesem Gerät ist immer berechtigt.
             Medien sind außerhalb lokaler Netze nur für freigeschaltete Player abrufbar.</small>
           <button>Player-Zugriff speichern</button>
         </form>
+        </div>
+        </div>
+      </details>
+      <details id="users-card" class="card system-overview collapsible-card" data-admin-only>
+        <summary class="collapsible-summary">
+          <span><span class="eyebrow">Zugang</span><strong>Benutzer und Rollen</strong></span>
+        </summary>
+        <div class="collapsible-body">
+          <p><small><b>Administrator:</b> alles, auch Benutzer, Sicherungen, Updates und Gerät.
+            <b>Redakteur:</b> Inhalte, Mediathek, Playlists, Live und Sofortmeldung ändern.
+            <b>Betrachter:</b> alles ansehen, nichts ändern.</small></p>
+          <div id="user-list" class="playlist-list"></div>
+          <h2>Benutzer anlegen</h2>
+          <form id="user-create-form">
+            <label>Benutzername (3–32 Zeichen: Buchstaben, Ziffern, . _ -)
+              <input name="name" pattern="[A-Za-z0-9._\-]{3,32}" autocomplete="off" required>
+            </label>
+            <label>Rolle
+              <select name="role">
+                <option value="editor" selected>Redakteur</option>
+                <option value="viewer">Betrachter</option>
+                <option value="admin">Administrator</option>
+              </select>
+            </label>
+            <label>Passwort (mindestens 8 Zeichen)
+              <input name="password" type="password" minlength="8" autocomplete="new-password" required>
+            </label>
+            <button>Benutzer anlegen</button>
+          </form>
         </div>
       </details>
       <section class="card system-overview">
@@ -895,6 +937,7 @@
   <script src="/static/admin/recordings.js?v=@@VERSION@@"></script>
   <script src="/static/admin/display.js?v=@@VERSION@@"></script>
   <script src="/static/admin/system.js?v=@@VERSION@@"></script>
+  <script src="/static/admin/users.js?v=@@VERSION@@"></script>
   <script src="/static/admin/session.js?v=@@VERSION@@"></script>
 </body>
 </html>

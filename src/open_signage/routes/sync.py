@@ -13,6 +13,7 @@ from .. import live
 from ..announcement import local_announcement
 from ..auth import device_mode
 from ..database import media_dir
+from ..playlist_sync import epoch_state
 from ..sync import (MAX_SCREENSHOT_BYTES, authenticate_device, device_for_token, register_device,
                     screenshots_wanted, snapshot as sync_snapshot, store_device_screenshot, store_device_status,
                     take_device_command)
@@ -68,7 +69,10 @@ def _device_id(request: Request) -> str:
 @router.get("/api/sync/commands")
 def get_device_command(request: Request):
     if device_mode() != "controller": raise HTTPException(status_code=409, detail="Gerät ist kein Controller")
-    return {"command": take_device_command(_device_id(request)), "screenshot": screenshots_wanted()}
+    # Der Startzeitpunkt synchroner Playlists reist mit der 10-Sekunden-Abfrage, nicht erst mit dem
+    # minütlichen Abgleich, damit „Gemeinsam neu beginnen“ rechtzeitig auf allen Displays ankommt.
+    return {"command": take_device_command(_device_id(request)), "screenshot": screenshots_wanted(),
+            "playlist_epoch": epoch_state()}
 
 
 @router.post("/api/sync/screenshot", status_code=204)
