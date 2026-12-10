@@ -8,6 +8,8 @@ Die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+## [0.27.1] – 2026-12-10
+
 ### Behoben
 
 - Im Display-Modus blieb der Menüpunkt „Livestream“ für Administratoren
