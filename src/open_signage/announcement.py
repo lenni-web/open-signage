@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from datetime import UTC, datetime, timedelta
 
-from .auth import device_mode, get_setting, set_setting
+from .settings import device_mode, get_setting, set_setting
 
 # top/bottom: Laufband oben (Standard) bzw. unten; fullscreen: Vollbild.
 STYLES = {"top", "bottom", "fullscreen"}

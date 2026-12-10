@@ -11,16 +11,17 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from .. import live
+from ..accounts import admin_password_change_pending, verify_user_password
 from ..application_update import (request_update as request_application_update, update_status as
                                   application_update_status)
-from ..auth import (device_mode, get_setting, headless, lan_player_access_enabled, password_change_required,
-                    require_system_login, set_setting, verify_user_password)
+from ..auth import lan_player_access_enabled, require_system_login
 from ..backup import list_backups
 from ..database import connect, data_dir
 from ..device_status import local_device_status, player_status
 from ..display_control import (display_config, display_status, request_display_action,
                                save_display_config, schedule_analysis)
 from ..playlist_sync import epoch_state, now_ms
+from ..settings import device_mode, get_setting, headless, set_setting
 from ..sync import (pairing_token, queue_device_command, request_screenshots, safe_sync_from_controller,
                     screenshot_path)
 from ..system_info import collect_system_info, local_ipv4_addresses
@@ -209,7 +210,7 @@ def security_status(request: Request, _: None = Depends(require_system_login)):
     backups = list_backups()
     info = collect_system_info()
     checks = {
-        "initial_password_changed": not password_change_required(),
+        "initial_password_changed": not admin_password_change_pending(),
         "player_token_available": bool(get_setting("player_token")),
         "database_integrity_ok": bool(integrity_result and json.loads(integrity_result["value"]) == ["ok"]),
         "backup_available": bool(backups),

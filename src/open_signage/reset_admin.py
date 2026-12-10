@@ -13,9 +13,8 @@ beendet seine Sitzungen. Andere Benutzer bleiben unverändert.
 from __future__ import annotations
 
 import secrets
-from datetime import UTC, datetime
 
-from .auth import DEFAULT_USERNAME, ensure_initial_admin, hash_password
+from .accounts import DEFAULT_USERNAME, ensure_initial_admin, hash_password, insert_user
 from .database import connect, initialize
 
 
@@ -23,17 +22,16 @@ def reset_admin() -> str:
     initialize()
     ensure_initial_admin()
     password = secrets.token_urlsafe(12)
+    encoded = hash_password(password)
     with connect() as connection:
         row = connection.execute("SELECT id FROM users WHERE name = ?", (DEFAULT_USERNAME,)).fetchone()
         if row:
             connection.execute(
                 "UPDATE users SET role = 'admin', disabled = 0, must_change_password = 1, password_hash = ? "
-                "WHERE id = ?", (hash_password(password), row["id"]))
+                "WHERE id = ?", (encoded, row["id"]))
             connection.execute("DELETE FROM admin_sessions WHERE user_id = ?", (row["id"],))
         else:
-            connection.execute(
-                "INSERT INTO users(name, role, password_hash, must_change_password, created_at) "
-                "VALUES (?, 'admin', ?, 1, ?)", (DEFAULT_USERNAME, hash_password(password), datetime.now(UTC).isoformat()))
+            insert_user(connection, DEFAULT_USERNAME, "admin", encoded, must_change_password=True)
     return password
 
 

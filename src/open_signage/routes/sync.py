@@ -11,9 +11,9 @@ from pydantic import BaseModel, Field
 
 from .. import live
 from ..announcement import local_announcement
-from ..auth import device_mode
 from ..database import media_dir
 from ..playlist_sync import epoch_state
+from ..settings import device_mode
 from ..sync import (MAX_SCREENSHOT_BYTES, authenticate_device, device_for_token, register_device,
                     screenshots_wanted, snapshot as sync_snapshot, store_device_screenshot, store_device_status,
                     take_device_command)

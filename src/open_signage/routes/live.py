@@ -9,7 +9,8 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
 from .. import live
-from ..auth import automatic_player_client, has_role, require_player, require_system_login
+from ..auth import automatic_player_client, require_player, require_system_login
+from ..permissions import has_role
 
 router = APIRouter()
 

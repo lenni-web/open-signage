@@ -4,18 +4,16 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, Field
 
 from .. import live
 from ..announcement import player_announcement
-from ..auth import (DEFAULT_USERNAME, automatic_player_client, clear_login_failures, ensure_login_allowed,
-                    has_role, player_token, record_login_failure, require_player, set_player_cookie,
-                    verify_credentials)
+from ..auth import authenticate, automatic_player_client, player_token, require_player, set_player_cookie
 from ..database import connect
 from ..display_control import display_config
-from ..version import __version__
 from ..playlist_sync import player_sync_state
+from ..version import __version__
 from .common import active_playlist_id, content_rows
 
 router = APIRouter()
@@ -62,14 +60,7 @@ def player_bootstrap(request: Request, response: Response):
 
 @router.post("/api/player/pair")
 def pair_player(payload: PlayerPairRequest, request: Request, response: Response):
-    # Freischalten dürfen Redakteure und Administratoren (ohne Namen: "admin").
-    username = payload.username.strip() or DEFAULT_USERNAME
-    ensure_login_allowed(request, username)
-    user = verify_credentials(username, payload.password)
-    if not user or not has_role(user, "editor"):
-        record_login_failure(request, username)
-        raise HTTPException(status_code=401, detail="Benutzername oder Passwort falsch")
-    clear_login_failures(request, username)
+    authenticate(request, payload.username, payload.password, minimum_role="editor")
     set_player_cookie(response)
     return {"token": player_token()}
 

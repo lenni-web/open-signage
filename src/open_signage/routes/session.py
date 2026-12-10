@@ -5,16 +5,16 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
-from ..auth import (DEFAULT_USERNAME, ROLES, change_password, clear_login_failures, create_session,
-                    destroy_session, device_mode, ensure_login_allowed, has_role, headless,
-                    record_login_failure, require_system_login, screen_name, session_user, set_setting,
-                    verify_credentials, verify_user_password)
+from ..accounts import PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, ROLES, verify_user_password
+from ..auth import (authenticate, change_password, create_session, destroy_session, require_system_login,
+                    session_user)
+from ..permissions import has_role
+from ..settings import device_mode, headless, screen_name, set_setting
 
 router = APIRouter()
 
 
 class LoginRequest(BaseModel):
-    # Ohne Namen gilt "admin": so funktionieren Lesezeichen und Skripte aus der Zeit vor den Benutzerkonten weiter.
     username: str = Field(default="", max_length=32)
     password: str = Field(min_length=1, max_length=200)
 
@@ -25,7 +25,7 @@ class ScreenSettings(BaseModel):
 
 class PasswordChange(BaseModel):
     current_password: str = Field(min_length=1, max_length=200)
-    new_password: str = Field(min_length=8, max_length=200)
+    new_password: str = Field(min_length=PASSWORD_MIN_LENGTH, max_length=PASSWORD_MAX_LENGTH)
 
 
 def session_payload(user: dict) -> dict:
@@ -51,13 +51,7 @@ def system_session(request: Request):
 
 @router.post("/api/system/login")
 def system_login(payload: LoginRequest, request: Request, response: Response):
-    username = payload.username.strip() or DEFAULT_USERNAME
-    ensure_login_allowed(request, username)
-    user = verify_credentials(username, payload.password)
-    if not user:
-        record_login_failure(request, username)
-        raise HTTPException(status_code=401, detail="Benutzername oder Passwort falsch")
-    clear_login_failures(request, username)
+    user = authenticate(request, payload.username, payload.password)
     create_session(response, user["id"])
     return session_payload(user)
 

@@ -506,7 +506,7 @@
   <section id="system-page" class="page" hidden>
     <h2 class="page-title">System</h2>
     <main id="system-content" class="system-grid">
-      <section class="card system-overview">
+      <section data-admin-only class="card system-overview">
         <span class="eyebrow">Anzeige</span>
         <h2>Bildschirm</h2>
         <form id="screen-settings-form">
@@ -598,11 +598,7 @@
               <input name="name" pattern="[A-Za-z0-9._\-]{3,32}" autocomplete="off" required>
             </label>
             <label>Rolle
-              <select name="role">
-                <option value="editor" selected>Redakteur</option>
-                <option value="viewer">Betrachter</option>
-                <option value="admin">Administrator</option>
-              </select>
+              <select name="role" required></select>
             </label>
             <label>Passwort (mindestens 8 Zeichen)
               <input name="password" type="password" minlength="8" autocomplete="new-password" required>
@@ -658,7 +654,7 @@
         <p id="storage-audit" class="schedule-note"></p>
       </section>
 
-      <section class="card system-overview">
+      <section data-admin-only class="card system-overview">
         <span class="eyebrow">Datensicherung</span><h2>Backup und Wiederherstellung</h2>
         <p>Täglich wird automatisch eine geprüfte Datenbanksicherung erstellt. Manuelle Sicherungen können optional alle Medien enthalten.</p>
         <label class="inline-check"><input id="backup-include-media" type="checkbox"><span>Medien in manuelles Backup aufnehmen</span></label>
@@ -670,12 +666,12 @@
         </form>
       </section>
 
-      <section class="card system-overview">
+      <section data-admin-only class="card system-overview">
         <span class="eyebrow">Prüfungen</span><h2>Sicherheitsstatus</h2>
         <div id="security-status" class="security-checks"><p>Wird geprüft …</p></div>
       </section>
 
-      <section class="card system-overview">
+      <section data-admin-only class="card system-overview">
         <span class="eyebrow">Geräteverbund</span><h2>Controller-/Display-Synchronisierung</h2>
         <p>Ein Controller verteilt Einstellungen, Playlists und Medien. Displays behalten bei Ausfall den zuletzt synchronisierten Stand.</p>
         <form id="device-form">
@@ -692,7 +688,7 @@
         <div id="registered-devices" class="playlist-list"></div>
       </section>
 
-      <details class="card system-overview collapsible-card">
+      <details data-admin-only class="card system-overview collapsible-card">
         <summary class="collapsible-summary"><span><span class="eyebrow">HDMI-CEC</span><strong>Bildschirmsteuerung</strong></span></summary>
         <div class="collapsible-body">
           <p class="schedule-note server-only">Dieser Server hat keinen eigenen Bildschirm. Die Einstellungen gelten für
@@ -754,7 +750,7 @@
         </div>
       </details>
 
-      <details class="card system-overview collapsible-card">
+      <details data-admin-only class="card system-overview collapsible-card">
         <summary class="collapsible-summary"><span><span class="eyebrow">Steuerung</span><strong>Systemaktionen</strong></span></summary>
         <div class="collapsible-body">
           <p>Diese Aktionen können die Anzeige kurzzeitig oder bis zum nächsten Einschalten unterbrechen.</p>
@@ -766,7 +762,7 @@
         </div>
       </details>
 
-      <details class="card update-card collapsible-card">
+      <details data-admin-only class="card update-card collapsible-card">
         <summary class="collapsible-summary">
           <span><span class="eyebrow">Open Signage</span><strong>Anwendungsupdate</strong></span>
         </summary>
@@ -784,7 +780,7 @@
         </div>
       </details>
 
-      <details class="card update-card collapsible-card">
+      <details data-admin-only class="card update-card collapsible-card">
         <summary class="collapsible-summary">
           <span><span class="eyebrow">Betriebssystem</span><strong>Systemupdate</strong></span>
         </summary>

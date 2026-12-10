@@ -12,8 +12,8 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from urllib.parse import urljoin, urlparse
 
-from .auth import device_mode, get_setting, set_setting
 from .database import data_dir
+from .settings import device_mode, get_setting, set_setting
 
 LIVE_PATH = "live"
 MEDIAMTX_BINARY = Path("/usr/local/lib/open-signage/mediamtx")

@@ -1,32 +1,30 @@
-"""Benutzerkonten mit Rollen (nur Administratoren, siehe auth.ADMIN_RULES)."""
+"""Benutzerkonten mit Rollen (nur Administratoren, siehe permissions.ADMIN_RULES)."""
 
 from __future__ import annotations
 
 import sqlite3
-from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from ..auth import (ROLES, USERNAME_PATTERN, drop_sessions, hash_password, public_user, require_system_login,
-                    set_user_password)
+from ..accounts import (PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, ROLE_PATTERN, ROLES, USERNAME_PATTERN,
+                        hash_password, insert_user, public_user, set_user_password)
+from ..auth import drop_sessions, require_system_login
 from ..database import connect
 
 router = APIRouter()
-
-ROLE_PATTERN = r"^(admin|editor|viewer)$"
 
 
 class UserCreate(BaseModel):
     name: str = Field(pattern=USERNAME_PATTERN)
     role: str = Field(pattern=ROLE_PATTERN)
-    password: str = Field(min_length=8, max_length=200)
+    password: str = Field(min_length=PASSWORD_MIN_LENGTH, max_length=PASSWORD_MAX_LENGTH)
 
 
 class UserUpdate(BaseModel):
     role: str | None = Field(default=None, pattern=ROLE_PATTERN)
     disabled: bool | None = None
-    password: str | None = Field(default=None, min_length=8, max_length=200)
+    password: str | None = Field(default=None, min_length=PASSWORD_MIN_LENGTH, max_length=PASSWORD_MAX_LENGTH)
 
 
 def _load(connection: sqlite3.Connection, user_id: int):
@@ -54,11 +52,8 @@ def list_users(_: dict = Depends(require_system_login)):
 def create_user(payload: UserCreate, _: dict = Depends(require_system_login)):
     try:
         with connect() as connection:
-            cursor = connection.execute(
-                "INSERT INTO users(name, role, password_hash, created_at) VALUES (?, ?, ?, ?)",
-                (payload.name, payload.role, hash_password(payload.password), datetime.now(UTC).isoformat()),
-            )
-            row = _load(connection, cursor.lastrowid)
+            user_id = insert_user(connection, payload.name, payload.role, hash_password(payload.password))
+            row = _load(connection, user_id)
     except sqlite3.IntegrityError as error:
         raise HTTPException(status_code=409, detail="Dieser Benutzername ist schon vergeben") from error
     return public_user(row)

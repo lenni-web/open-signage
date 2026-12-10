@@ -25,7 +25,7 @@ from typing import Any, Callable, Deque
 from urllib.parse import quote, urlparse
 
 from . import live
-from .auth import device_mode, get_setting, set_setting
+from .settings import device_mode, get_setting, set_setting
 
 SETTING_KEY = "forwarding_targets"
 AUDIO_MODES = ("standard", "gaps", "regular", "hq")

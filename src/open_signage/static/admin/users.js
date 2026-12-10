@@ -1,6 +1,11 @@
 // Benutzer und Rollen (Einstellungen → Benutzer und Rollen, nur Administratoren).
 
-const ROLE_LABELS = { admin: "Administrator", editor: "Redakteur", viewer: "Betrachter" };
+// Rollen mit Bezeichnung, wie sie der Server liefert (aufsteigend nach Rechten).
+let roleLabels = {};
+
+function roleOptions(selected) {
+  return Object.entries(roleLabels).map(([value, text]) => new Option(text, value, value === selected, value === selected));
+}
 
 async function changeUser(user, change, success) {
   try {
@@ -29,7 +34,7 @@ function userRow(user) {
   const actions = document.createElement("div"); actions.className = "form-actions";
   const role = document.createElement("select");
   role.setAttribute("aria-label", `Rolle von ${user.name}`);
-  Object.entries(ROLE_LABELS).forEach(([value, text]) => role.add(new Option(text, value, false, value === user.role)));
+  role.append(...roleOptions(user.role));
   role.addEventListener("change", () => changeUser(user, { role: role.value }, "Rolle geändert"));
 
   const password = document.createElement("button"); password.className = "secondary"; password.type = "button";
@@ -63,6 +68,8 @@ function userRow(user) {
 async function loadUsers() {
   try {
     const result = await api("/api/users");
+    roleLabels = result.roles;
+    document.querySelector("#user-create-form").elements.role.replaceChildren(...roleOptions("editor"));
     document.querySelector("#user-list").replaceChildren(...result.users.map(userRow));
   } catch (error) { notify(error.message, true); }
 }

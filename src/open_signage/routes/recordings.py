@@ -7,7 +7,8 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 from .. import live, recordings
-from ..auth import device_mode, require_system_login
+from ..auth import require_system_login
+from ..settings import device_mode
 
 router = APIRouter()
 

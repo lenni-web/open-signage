@@ -8,8 +8,8 @@ import socket
 from datetime import UTC, datetime
 
 from .application_update import update_status
-from .auth import get_setting, screen_name
 from .database import connect, data_dir
+from .settings import get_setting, screen_name
 from .system_info import clock_status, temperature_celsius
 from .version import __version__
 

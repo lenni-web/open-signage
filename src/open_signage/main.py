@@ -8,13 +8,14 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
 from . import forwarding, live, recordings
-from .auth import device_mode, ensure_initial_admin, get_setting, set_setting
+from .accounts import ensure_initial_admin
 from .backup import automatic_backup_if_due
 from .database import initialize, integrity_check_if_due
 from .routes import (announcement, content, forwarding as forwarding_routes, live as live_routes, media_library,
                      pages, player, playlists, recordings as recording_routes, session, storage, sync, system,
                      users)
 from .routes.common import STATIC_DIR
+from .settings import device_mode, get_setting, set_setting
 from .sync import poll_controller_command, report_status_to_controller, safe_sync_from_controller
 from .version import __version__
 

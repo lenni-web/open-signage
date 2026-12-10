@@ -10,7 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from open_signage import live, recordings
-from open_signage.auth import set_setting
+from open_signage.settings import set_setting
 from open_signage.database import initialize
 from open_signage.main import app
 

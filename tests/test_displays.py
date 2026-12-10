@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 
 from open_signage import live, sync
 from open_signage.announcement import local_announcement, player_announcement, set_announcement
-from open_signage.auth import set_setting
+from open_signage.settings import set_setting
 from open_signage.database import data_dir, initialize
 from open_signage.main import app
 

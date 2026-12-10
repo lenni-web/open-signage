@@ -10,7 +10,9 @@ from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 
 import open_signage.routes as route_package
-from open_signage.auth import _password_hash, require_system_login, required_role
+from open_signage.accounts import hash_password
+from open_signage.auth import require_system_login
+from open_signage.permissions import required_role
 from open_signage.main import app
 
 
@@ -243,7 +245,7 @@ def test_legacy_single_password_becomes_admin_user(tmp_path: Path, monkeypatch):
             CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
             CREATE TABLE admin_sessions (token_hash TEXT PRIMARY KEY, expires_at TEXT NOT NULL);
         """)
-        connection.execute("INSERT INTO settings VALUES ('admin_password', ?)", (_password_hash("altes-passwort"),))
+        connection.execute("INSERT INTO settings VALUES ('admin_password', ?)", (hash_password("altes-passwort"),))
         connection.execute("INSERT INTO settings VALUES ('password_change_required', '0')")
         connection.execute("INSERT INTO admin_sessions VALUES (?, '2999-01-01T00:00:00+00:00')",
                            (hashlib.sha256(b"alte-sitzung").hexdigest(),))

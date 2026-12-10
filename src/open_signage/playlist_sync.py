@@ -11,8 +11,8 @@ from __future__ import annotations
 
 import time
 
-from .auth import get_setting, set_setting
 from .database import connect
+from .settings import get_setting, set_setting
 
 EPOCH_KEY = "playlist_epoch"
 PREVIOUS_KEY = "playlist_epoch_previous"

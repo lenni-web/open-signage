@@ -121,6 +121,15 @@ function waitForVideoFrame(video) {
   });
 }
 
+function waitUntil(time, value) {
+  return new Promise(resolve => window.setTimeout(() => resolve(value), Math.max(0, time - Date.now())));
+}
+
+// Blendet elements ein, sobald ready erfüllt ist. Optionen:
+//   startAt       lokale Uhrzeit, vor der nicht eingeblendet wird (synchroner Ablauf)
+//   beforeVisible läuft direkt vor dem Einblenden, etwa um ein Video zu starten
+//   onVisible     läuft nach dem Einblenden, etwa um den nächsten Wechsel zu planen
+//   hls, live     Wiedergabe-Objekte, die beim nächsten Wechsel freigegeben werden
 function transitionTo(elements, ready, options = {}) {
   const transitionDuration = transitionMs;
   const generation = ++transitionGeneration;
@@ -137,34 +146,34 @@ function transitionTo(elements, ready, options = {}) {
     element.classList.add("player-preparing");
     stage.append(element);
   });
-  withTimeout(ready, READY_TIMEOUT_MS).then(result => (options.startAt
-    ? new Promise(resolve => window.setTimeout(() => resolve(result), Math.max(0, options.startAt - Date.now())))
-    : result)).then((result) => {
-    if (result === "timeout") sendHeartbeat("error", "Inhalt wurde nicht rechtzeitig bereit und wird ohne Vorbereitung gezeigt.");
-    if (generation !== transitionGeneration) {
-      nextElements.forEach(element => element.remove());
-      previousElements.forEach(element => element.classList.remove("player-transition-source"));
-      options.hls?.destroy();
-      options.live?.close();
-      return;
-    }
-    activeHls = options.hls || null;
-    activeLive = options.live || null;
-    options.beforeVisible?.();
-    window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
-      previousElements.forEach(element => element.classList.add("player-leaving"));
-    }));
-    window.setTimeout(() => {
-      previousElements.forEach(element => element.remove());
-      nextElements.forEach(element => {
-        element.classList.remove("player-preparing");
-        element.classList.add("player-current");
-      });
-      if (previousHls && previousHls !== activeHls) previousHls.destroy();
-      if (previousLive && previousLive !== activeLive) previousLive.close();
-    }, transitionDuration + 200);
-    options.onVisible?.();
-  });
+  withTimeout(ready, READY_TIMEOUT_MS)
+    .then(result => (options.startAt ? waitUntil(options.startAt, result) : result))
+    .then((result) => {
+      if (result === "timeout") sendHeartbeat("error", "Inhalt wurde nicht rechtzeitig bereit und wird ohne Vorbereitung gezeigt.");
+      if (generation !== transitionGeneration) {
+        nextElements.forEach(element => element.remove());
+        previousElements.forEach(element => element.classList.remove("player-transition-source"));
+        options.hls?.destroy();
+        options.live?.close();
+        return;
+      }
+      activeHls = options.hls || null;
+      activeLive = options.live || null;
+      options.beforeVisible?.();
+      window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
+        previousElements.forEach(element => element.classList.add("player-leaving"));
+      }));
+      window.setTimeout(() => {
+        previousElements.forEach(element => element.remove());
+        nextElements.forEach(element => {
+          element.classList.remove("player-preparing");
+          element.classList.add("player-current");
+        });
+        if (previousHls && previousHls !== activeHls) previousHls.destroy();
+        if (previousLive && previousLive !== activeLive) previousLive.close();
+      }, transitionDuration + 200);
+      options.onVisible?.();
+    });
 }
 
 function preloadImage(source, highPriority = false) {
@@ -209,6 +218,12 @@ function showPlaceholder() {
   sendHeartbeat("idle", null);
 }
 
+// Nach der Anzeigedauer zur nächsten Folie. Im synchronen Ablauf plant syncStep die Wechsel.
+function scheduleAdvance(item) {
+  if (syncActive()) return;
+  timer = window.setTimeout(advance, item.duration_seconds * 1000);
+}
+
 function advance() {
   lastAdvanceAt = Date.now();
   if (liveTakeoverActive) return;
@@ -224,6 +239,7 @@ function show(item, options = {}) {
   window.clearTimeout(timer);
   window.clearTimeout(reconnectTimer);
   const previousItem = currentItem;
+  let beforeVisible;
   currentItem = item;
   try { localStorage.setItem(CURRENT_KEY, String(item.id)); } catch (_) {}
   sendHeartbeat("playing", null);
@@ -255,7 +271,7 @@ function show(item, options = {}) {
       element.preload = "auto";
       ready = waitForEvent(element, "canplay", 10000);
       const video = element;
-      options.beforeVisible = () => {
+      beforeVisible = () => {
         video.currentTime = Math.max(0, (Date.now() - options.slideStart) / 1000);
         video.play().catch(() => {});
       };
@@ -348,10 +364,8 @@ function show(item, options = {}) {
   const layer = document.createElement("div");
   layer.className = "player-layer";
   layer.append(element);
-  transitionTo(layer, ready, { startAt: options.startAt, beforeVisible: options.beforeVisible, onVisible: () => {
-    if (!syncActive() && !(item.kind === "video" && item.play_to_end)) {
-      timer = window.setTimeout(advance, item.duration_seconds * 1000);
-    }
+  transitionTo(layer, ready, { startAt: options.startAt, beforeVisible, onVisible: () => {
+    if (!(item.kind === "video" && item.play_to_end)) scheduleAdvance(item);
   } });
 }
 
@@ -430,9 +444,7 @@ function showStream(item, options = {}) {
     const layer = document.createElement("div");
     layer.className = "player-layer";
     layer.append(video, status);
-    transitionTo(layer, ready, { hls: streamHls, startAt: options.startAt, onVisible: () => {
-      if (!syncActive()) timer = window.setTimeout(advance, item.duration_seconds * 1000);
-    } });
+    transitionTo(layer, ready, { hls: streamHls, startAt: options.startAt, onVisible: () => scheduleAdvance(item) });
     return;
   } else {
     setStatus("Dieser Browser unterstützt keine HLS-Wiedergabe.");
@@ -440,9 +452,7 @@ function showStream(item, options = {}) {
   const layer = document.createElement("div");
   layer.className = "player-layer";
   layer.append(video, status);
-  transitionTo(layer, ready, { startAt: options.startAt, onVisible: () => {
-    if (!syncActive()) timer = window.setTimeout(advance, item.duration_seconds * 1000);
-  } });
+  transitionTo(layer, ready, { startAt: options.startAt, onVisible: () => scheduleAdvance(item) });
 }
 
 function showLive(item) {
@@ -520,45 +530,52 @@ function syncPosition(list, nowMs, config) {
   return { index, nextIndex, elapsedMs: elapsed, durationMs: durations[index], boundary };
 }
 
+// Ablauf im synchronen Modus, in drei Schritten je Folie:
+//   1. syncStep rechnet aus, welche Folie jetzt dran ist, und zeigt sie, falls nötig.
+//   2. Kurz vor dem Wechselzeitpunkt bereitet prepareSyncedSlide die nächste Folie vor;
+//      transitionTo blendet sie genau zum Wechselzeitpunkt ein.
+//   3. Direkt nach dem Wechsel rechnet syncStep neu – so gleichen sich Abweichungen aus.
 function syncStep() {
   window.clearTimeout(syncTimer);
   window.clearTimeout(timer);
   if (liveTakeoverActive || !syncActive()) return;
-  const serverNow = Date.now() + syncConfig.offset;
-  const position = syncPosition(items, serverNow, syncConfig);
+  const position = syncPosition(items, Date.now() + syncConfig.offset, syncConfig);
   const item = items[position.index];
   if (position.index !== currentIndex || currentItem?.id !== item.id) {
     currentIndex = position.index;
     show(item, { slideStart: Date.now() - position.elapsedMs });
   }
   lastAdvanceAt = Date.now();
-  // Die nächste Folie rechtzeitig vorbereiten und genau zum Wechselzeitpunkt zeigen.
+  const boundary = position.boundary - syncConfig.offset;   // Wechselzeitpunkt nach der Uhr dieses Geräts
   const lead = Math.min(SYNC_LEAD_MS, position.durationMs / 2);
-  const boundaryLocal = () => position.boundary - syncConfig.offset;
-  syncTimer = window.setTimeout(() => {
-    if (liveTakeoverActive || !syncActive() || items[position.nextIndex] === undefined) return syncStep();
-    const next = items[position.nextIndex];
-    const repeatsStill = position.nextIndex === position.index && next.kind !== "video";
-    if (!repeatsStill) {
-      currentIndex = position.nextIndex;
-      show(next, { startAt: boundaryLocal(), slideStart: boundaryLocal() });
-    }
-    syncTimer = window.setTimeout(syncStep, Math.max(0, boundaryLocal() - Date.now()) + 100);
-  }, Math.max(0, boundaryLocal() - lead - Date.now()));
+  syncTimer = window.setTimeout(() => prepareSyncedSlide(position, boundary), Math.max(0, boundary - lead - Date.now()));
+}
+
+function prepareSyncedSlide(position, boundary) {
+  const next = items[position.nextIndex];
+  if (liveTakeoverActive || !syncActive() || !next) return syncStep();
+  // Ein einzelnes Bild oder Text folgt auf sich selbst: einfach stehen lassen.
+  const repeatsStill = position.nextIndex === position.index && next.kind !== "video";
+  if (!repeatsStill) {
+    currentIndex = position.nextIndex;
+    show(next, { startAt: boundary, slideStart: boundary });
+  }
+  syncTimer = window.setTimeout(syncStep, Math.max(0, boundary - Date.now()) + 100);
 }
 
 function applySyncConfig(sync, sentAt, receivedAt) {
   if (!sync || typeof sync !== "object") return;
   const wasActive = syncActive();
-  const previousEpochs = `${syncConfig.epoch}/${syncConfig.previous_epoch}`;
+  const epoch = Number(sync.epoch) || 0;
+  const previousEpoch = Number(sync.previous_epoch) || 0;
+  const epochsChanged = epoch !== syncConfig.epoch || previousEpoch !== syncConfig.previous_epoch;
   if (Number.isFinite(sync.server_time)) {
     // Serverzeit minus Uhr dieses Geräts, um die halbe Laufzeit der Anfrage berichtigt.
     syncConfig.offset = sync.server_time - Math.round((sentAt + receivedAt) / 2);
   }
   syncConfig.enabled = sync.enabled === true;
-  syncConfig.epoch = Number(sync.epoch) || 0;
-  syncConfig.previous_epoch = Number(sync.previous_epoch) || 0;
-  const epochsChanged = previousEpochs !== `${syncConfig.epoch}/${syncConfig.previous_epoch}`;
+  syncConfig.epoch = epoch;
+  syncConfig.previous_epoch = previousEpoch;
   if (syncActive() && (!wasActive || epochsChanged)) {
     syncStep();
   } else if (wasActive && !syncActive()) {
@@ -710,10 +727,7 @@ document.querySelector("#player-pair-form").addEventListener("submit", async eve
   try {
     const response = await fetch("/api/player/pair", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        username: new FormData(event.target).get("username"),
-        password: new FormData(event.target).get("password"),
-      }),
+      body: JSON.stringify(Object.fromEntries(new FormData(event.target))),
     });
     const body = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(body.detail || "Freischaltung fehlgeschlagen");

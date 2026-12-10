@@ -5,7 +5,7 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from open_signage.auth import get_setting, set_setting
+from open_signage.settings import get_setting, set_setting
 from open_signage.database import connect, initialize, media_dir
 from open_signage.device_status import local_device_status
 from open_signage.main import app

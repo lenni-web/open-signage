@@ -8,7 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from open_signage import forwarding
-from open_signage.auth import get_setting, set_setting
+from open_signage.settings import get_setting, set_setting
 from open_signage.database import initialize
 from open_signage.forwarding import (LOG_LINES, Manager, TargetError, TargetStore, build_command, clean_target,
                                      output_url, parse_progress, probe, redact)

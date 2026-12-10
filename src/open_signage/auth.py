@@ -1,18 +1,23 @@
+"""Anmeldung: Sitzungen, Sperre nach Fehlversuchen und Zugang für Player.
+
+Benutzer und Passwörter stehen in ``accounts``, die Rechte je Anfrage in ``permissions``.
+"""
+
 from __future__ import annotations
 
 import hashlib
 import hmac
 import ipaddress
-import os
-import re
 import secrets
 from datetime import UTC, datetime, timedelta
 
 from fastapi import HTTPException, Request, Response
 
+from .accounts import DEFAULT_USERNAME, set_user_password, verify_credentials
 from .database import connect
+from .permissions import authorize, has_role
+from .settings import device_mode, get_setting, set_setting
 
-DEFAULT_PASSWORD = "open-signage"
 SESSION_COOKIE = "open_signage_session"
 PLAYER_COOKIE = "open_signage_player"
 PLAYER_COOKIE_LIFETIME = timedelta(days=400)
@@ -25,186 +30,9 @@ LOCAL_PLAYER_NETWORKS = tuple(ipaddress.ip_network(network) for network in (
     "169.254.0.0/16", "fc00::/7", "fe80::/10", "::1/128",
 ))
 LOOPBACK_NETWORKS = tuple(ipaddress.ip_network(network) for network in ("127.0.0.0/8", "::1/128"))
-ROLES = {"admin": "Administrator", "editor": "Redakteur", "viewer": "Betrachter"}
-ROLE_RANK = {"viewer": 0, "editor": 1, "admin": 2}
-USERNAME_PATTERN = r"^[A-Za-z0-9._-]{3,32}$"
-DEFAULT_USERNAME = "admin"
-READ_METHODS = {"GET", "HEAD"}
-WRITE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
-ALL_METHODS = READ_METHODS | WRITE_METHODS
-# Nur Administratoren: Gerät, Sicherheit, Benutzer, Sicherungen, Updates, Weiterleitung.
-# Alles andere: Lesen ab "Betrachter", Schreiben ab "Redakteur". Neue Routen ordnet
-# tests/test_users.py::test_every_protected_route_has_a_role zwingend einer Rolle zu.
-ADMIN_RULES = tuple((methods, re.compile(pattern)) for methods, pattern in (
-    (ALL_METHODS, r"^/api/users(/.*)?$"),
-    (ALL_METHODS, r"^/api/system/backups(/.*)?$"),
-    (ALL_METHODS, r"^/api/system/update$"),
-    (ALL_METHODS, r"^/api/system/application-update$"),
-    (ALL_METHODS, r"^/api/system/device(/.*)?$"),
-    (ALL_METHODS, r"^/api/system/player-access$"),
-    (ALL_METHODS, r"^/api/system/security-status$"),
-    (ALL_METHODS, r"^/api/forwarding(/.*)?$"),
-    (WRITE_METHODS, r"^/api/system/action$"),
-    (WRITE_METHODS, r"^/api/system/settings$"),
-    (WRITE_METHODS, r"^/api/system/storage/.+$"),
-    (WRITE_METHODS, r"^/api/system/display-control$"),
-    (WRITE_METHODS, r"^/api/system/displays/command$"),
-    ({"DELETE"}, r"^/api/system/displays/[^/]+$"),
-    (WRITE_METHODS, r"^/api/live/(password|setup)$"),
-    (WRITE_METHODS, r"^/api/recordings/settings$"),
-))
-# Ohne Rücksicht auf ein noch zu änderndes Initialpasswort erlaubt
-PASSWORD_CHANGE_PATHS = {"/api/system/password", "/api/system/logout"}
-DISPLAY_WRITE_PATHS = {
-    "/api/system/password", "/api/system/logout", "/api/system/device",
-    "/api/system/device/sync", "/api/system/action", "/api/system/update",
-    "/api/system/application-update", "/api/system/display-control/action",
-    "/api/system/player-access",
-}
 
 
-def _password_hash(password: str, salt: bytes | None = None) -> str:
-    salt = salt or secrets.token_bytes(16)
-    digest = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, 310_000)
-    return f"pbkdf2_sha256${salt.hex()}${digest.hex()}"
-
-
-def _setting(key: str) -> str | None:
-    with connect() as connection:
-        row = connection.execute("SELECT value FROM settings WHERE key = ?", (key,)).fetchone()
-    return row["value"] if row else None
-
-
-def set_setting(key: str, value: str) -> None:
-    with connect() as connection:
-        connection.execute(
-            "INSERT INTO settings(key, value) VALUES (?, ?) "
-            "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-            (key, value),
-        )
-
-
-def get_setting(key: str, default: str | None = None) -> str | None:
-    return _setting(key) or default
-
-
-def screen_name() -> str:
-    return _setting("screen_name") or "Open Signage"
-
-
-def device_mode() -> str:
-    value = _setting("device_role") or "standalone"
-    migrated = {"master": "controller", "slave": "display"}.get(value, value)
-    if migrated not in {"standalone", "controller", "display"}: migrated = "standalone"
-    if migrated != value: set_setting("device_role", migrated)
-    return migrated
-
-
-def device_profile() -> str:
-    """kiosk: Gerät mit Bildschirm und Player; server: Controller ohne Bildschirm."""
-    return "server" if os.environ.get("OPEN_SIGNAGE_PROFILE", "").strip() == "server" else "kiosk"
-
-
-def headless() -> bool:
-    return device_profile() == "server"
-
-
-def _check_hash(password: str, encoded: str) -> bool:
-    try:
-        _, salt_hex, digest_hex = encoded.split("$", 2)
-        candidate = _password_hash(password, bytes.fromhex(salt_hex)).split("$", 2)[2]
-    except (ValueError, TypeError):
-        return False
-    return hmac.compare_digest(candidate, digest_hex)
-
-
-# Wird bei unbekanntem Benutzernamen geprüft, damit die Antwortzeit nichts verrät.
-_DUMMY_HASH = "pbkdf2_sha256$" + "00" * 16 + "$" + "00" * 32
-
-
-def ensure_initial_admin() -> None:
-    """Legt beim ersten Start den Administrator "admin" an.
-
-    Ältere Installationen hatten ein einziges Verwaltungspasswort (Setting
-    ``admin_password``); es wird unverändert zum Passwort dieses Benutzers.
-    """
-    with connect() as connection:
-        if connection.execute("SELECT 1 FROM users LIMIT 1").fetchone():
-            return
-        legacy = connection.execute("SELECT value FROM settings WHERE key = 'admin_password'").fetchone()
-        legacy_change = connection.execute(
-            "SELECT value FROM settings WHERE key = 'password_change_required'").fetchone()
-        if legacy:
-            encoded = legacy["value"]
-            must_change = bool(legacy_change and legacy_change["value"] == "1")
-        else:
-            encoded = _password_hash(os.environ.get("OPEN_SIGNAGE_INITIAL_PASSWORD", DEFAULT_PASSWORD))
-            must_change = os.environ.get("OPEN_SIGNAGE_REQUIRE_INITIAL_PASSWORD_CHANGE", "1") != "0"
-        connection.execute(
-            "INSERT INTO users(name, role, password_hash, must_change_password, created_at) "
-            "VALUES (?, 'admin', ?, ?, ?)",
-            (DEFAULT_USERNAME, encoded, int(must_change), datetime.now(UTC).isoformat()),
-        )
-        connection.execute("DELETE FROM settings WHERE key IN ('admin_password', 'password_change_required')")
-
-
-def public_user(row) -> dict:
-    return {"id": row["id"], "name": row["name"], "role": row["role"], "role_label": ROLES[row["role"]],
-            "disabled": bool(row["disabled"]), "must_change_password": bool(row["must_change_password"]),
-            "created_at": row["created_at"], "last_login": row["last_login"]}
-
-
-def get_user(user_id: int) -> dict | None:
-    with connect() as connection:
-        row = connection.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
-    return dict(row) if row else None
-
-
-def verify_credentials(username: str, password: str) -> dict | None:
-    """Gibt den aktiven Benutzer zurück, wenn Name und Passwort stimmen."""
-    ensure_initial_admin()
-    with connect() as connection:
-        row = connection.execute("SELECT * FROM users WHERE name = ?", ((username or "").strip(),)).fetchone()
-    valid = _check_hash(password, row["password_hash"] if row else _DUMMY_HASH)
-    if not row or not valid or row["disabled"]:
-        return None
-    return dict(row)
-
-
-def verify_user_password(user: dict, password: str) -> bool:
-    current = get_user(user["id"])
-    return bool(current) and _check_hash(password, current["password_hash"])
-
-
-def hash_password(password: str) -> str:
-    return _password_hash(password)
-
-
-def password_change_required(user: dict | None = None) -> bool:
-    """Ohne Benutzer: ob irgendein aktiver Administrator noch sein Initialpasswort hat."""
-    ensure_initial_admin()
-    with connect() as connection:
-        if user is not None:
-            row = connection.execute("SELECT must_change_password FROM users WHERE id = ?", (user["id"],)).fetchone()
-            return bool(row and row["must_change_password"])
-        row = connection.execute(
-            "SELECT 1 FROM users WHERE role = 'admin' AND disabled = 0 AND must_change_password = 1 LIMIT 1"
-        ).fetchone()
-    return bool(row)
-
-
-def required_role(method: str, path: str) -> str:
-    method = method.upper()
-    if path in PASSWORD_CHANGE_PATHS:
-        return "viewer"   # das eigene Passwort ändern und sich abmelden darf jede Rolle
-    if any(method in methods and pattern.match(path) for methods, pattern in ADMIN_RULES):
-        return "admin"
-    return "viewer" if method in READ_METHODS else "editor"
-
-
-def has_role(user: dict, role: str) -> bool:
-    return ROLE_RANK.get(user.get("role", ""), -1) >= ROLE_RANK[role]
-
+# --- Anmeldung mit Sperre nach Fehlversuchen ---------------------------------------------------
 
 def client_key(request: Request, username: str = "") -> str:
     """Fehlversuche zählen je Adresse und Benutzername: ein Angreifer sperrt nicht alle Konten einer Adresse."""
@@ -259,8 +87,26 @@ def clear_login_failures(request: Request, username: str = "") -> None:
         connection.execute("DELETE FROM login_attempts WHERE client_key = ?", (client_key(request, username),))
 
 
+def authenticate(request: Request, username: str, password: str, minimum_role: str = "viewer") -> dict:
+    """Prüft Name und Passwort mit Sperre nach Fehlversuchen und gibt den Benutzer zurück.
+
+    Ohne Namen gilt "admin": so funktionieren Lesezeichen und Skripte aus der Zeit vor den
+    Benutzerkonten weiter. Eine zu niedrige Rolle zählt wie ein falsches Passwort.
+    """
+    username = username.strip() or DEFAULT_USERNAME
+    ensure_login_allowed(request, username)
+    user = verify_credentials(username, password)
+    if not user or not has_role(user, minimum_role):
+        record_login_failure(request, username)
+        raise HTTPException(status_code=401, detail="Benutzername oder Passwort falsch")
+    clear_login_failures(request, username)
+    return user
+
+
+# --- Player ------------------------------------------------------------------------------------
+
 def player_token() -> str:
-    token = _setting("player_token")
+    token = get_setting("player_token")
     if token is None:
         token = secrets.token_urlsafe(32)
         set_setting("player_token", token)
@@ -282,7 +128,7 @@ def local_player_client(request: Request) -> bool:
 
 
 def lan_player_access_enabled() -> bool:
-    return _setting("player_lan_access") != "0"
+    return get_setting("player_lan_access") != "0"
 
 
 def automatic_player_client(request: Request) -> bool:
@@ -313,6 +159,8 @@ def require_player(request: Request) -> None:
     raise HTTPException(status_code=401, detail="Ungültige Player-Anmeldung")
 
 
+# --- Sitzungen ---------------------------------------------------------------------------------
+
 def _token_hash(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
@@ -336,43 +184,14 @@ def session_user(request: Request) -> dict | None:
 
 
 def require_system_login(request: Request) -> dict:
-    """Prüft Anmeldung und Rolle und gibt den angemeldeten Benutzer zurück."""
+    """Abhängigkeit für geschützte Routen: prüft Anmeldung und Rolle, gibt den Benutzer zurück."""
     with connect() as connection:
         connection.execute("DELETE FROM admin_sessions WHERE expires_at <= ?", (datetime.now(UTC).isoformat(),))
     user = session_user(request)
     if not user:
         raise HTTPException(status_code=401, detail="Anmeldung erforderlich")
-    path = request.url.path
-    if (
-        user["must_change_password"]
-        and request.method not in READ_METHODS
-        and path not in PASSWORD_CHANGE_PATHS
-    ):
-        raise HTTPException(
-            status_code=403,
-            detail="Das Initialpasswort muss zuerst auf der Systemseite geändert werden.",
-        )
-    role = required_role(request.method, path)
-    if not has_role(user, role):
-        raise HTTPException(
-            status_code=403,
-            detail=f"Dafür ist die Rolle {ROLES[role]} nötig (angemeldet als {ROLES[user['role']]}).",
-        )
-    if (
-        device_mode() == "display"
-        and request.method not in READ_METHODS
-        and path not in DISPLAY_WRITE_PATHS
-        and not path.startswith("/api/users")
-    ):
-        raise HTTPException(
-            status_code=403,
-            detail="Dieses Gerät wird im Display-Modus vollständig vom Controller verwaltet.",
-        )
+    authorize(user, request.method, request.url.path, display_mode=device_mode() == "display")
     return user
-
-
-def session_is_authenticated(request: Request) -> bool:
-    return session_user(request) is not None
 
 
 def create_session(response: Response, user_id: int) -> None:
@@ -402,14 +221,6 @@ def drop_sessions(user_id: int, except_request: Request | None = None) -> None:
     keep = _token_hash(except_request.cookies.get(SESSION_COOKIE, "")) if except_request else ""
     with connect() as connection:
         connection.execute("DELETE FROM admin_sessions WHERE user_id = ? AND token_hash != ?", (user_id, keep))
-
-
-def set_user_password(user_id: int, password: str) -> None:
-    with connect() as connection:
-        connection.execute(
-            "UPDATE users SET password_hash = ?, must_change_password = 0 WHERE id = ?",
-            (_password_hash(password), user_id),
-        )
 
 
 def change_password(user: dict, password: str, response: Response) -> None:

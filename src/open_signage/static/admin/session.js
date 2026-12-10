@@ -5,22 +5,15 @@ function showLogin() {
   document.querySelector("#admin-app").hidden = true;
 }
 
-// Elemente, die nur Administratoren brauchen; die Prüfung macht der Server, hier wird nur aufgeräumt.
-const ADMIN_ONLY_CARDS = ["#screen-settings-form", "#backup-create", "#device-form", "#display-control-form", "[data-system-action='restart_service']",
-  "#application-update", "#system-update", "#security-status"];
-let currentSession = { is_admin: true, can_edit: true };
+// Rolle der Sitzung. Elemente mit data-admin-only blendet style.css für alle außer
+// Administratoren aus; die eigentliche Prüfung macht der Server.
+let currentSession = {};
 
 function applyRole(settings) {
   currentSession = settings;
-  const isAdmin = settings.is_admin !== false;
-  document.body.dataset.role = settings.user ? settings.user.role : "admin";
-  document.querySelector("#current-user").textContent = settings.user ? `${settings.user.name} · ${settings.user.role_label}` : "";
-  document.querySelectorAll("[data-admin-only]").forEach(item => { item.hidden = !isAdmin; });
-  ADMIN_ONLY_CARDS.forEach((selector) => {
-    const card = document.querySelector(selector)?.closest("section.card, details.card");
-    if (card) card.hidden = !isAdmin;
-  });
-  document.querySelector("#read-only-note").hidden = settings.can_edit !== false;
+  document.body.dataset.role = settings.user.role;
+  document.querySelector("#current-user").textContent = `${settings.user.name} · ${settings.user.role_label}`;
+  document.querySelector("#read-only-note").hidden = settings.can_edit;
 }
 
 function showApplication(settings) {
@@ -31,7 +24,7 @@ function showApplication(settings) {
   document.body.dataset.profile = settings.headless ? "server" : "kiosk";
   document.querySelector("#monitoring-title").textContent = settings.headless ? "Server-Monitoring" : "Player-Monitoring";
   applyDeviceMode(settings.device_mode || "standalone");
-  applyRole(settings);   // nach dem Gerätemodus, der Menüpunkte sonst wieder einblendet
+  applyRole(settings);
   restorePageFromHash();
   if (settings.password_change_required) {
     notify("Bitte ändere jetzt das Initialpasswort unter Einstellungen.", true, 10000);

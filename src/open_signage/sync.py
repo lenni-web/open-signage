@@ -13,12 +13,12 @@ from urllib.parse import urljoin
 
 from . import live
 from .application_update import request_update as request_application_update
-from .auth import get_setting, headless, screen_name, set_setting
 from .database import connect, data_dir, media_dir
 from .device_status import local_device_status
 from .display_control import display_config, request_display_action, save_display_config
 from .media_files import file_sha256, referenced_media_files, remember_sha256
 from .playlist_sync import apply_epoch_state, epoch_state
+from .settings import get_setting, headless, screen_name, set_setting
 
 SYNCED_TABLES = ("playlists", "media_library", "content")
 SCREENSHOT_HELPER = Path("/usr/local/sbin/open-signage-screenshot")
