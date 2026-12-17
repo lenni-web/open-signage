@@ -52,7 +52,7 @@ function applyDeviceMode(mode) {
     systemButton.classList.add("active"); systemButton.hidden = false;
     document.querySelector("#system-page").hidden = false;
     openSystemPage();
-  } else if (wasDisplay) {
+  } else if (wasDisplay && !displayMode) {
     document.querySelectorAll(".nav-button").forEach(item => item.classList.remove("active"));
     document.querySelectorAll(".page").forEach(page => { page.hidden = true; });
     const contentButton = document.querySelector('.nav-button[data-page="content-page"]');

@@ -8,6 +8,12 @@ Die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### Behoben
+
+- Auf einem Display sprang die Verwaltung beim Öffnen von **Einstellungen**
+  sofort zurück zu „Inhalte“. Dadurch waren Passwort ändern, Benutzer und die
+  Synchronisierung auf Displays nicht erreichbar.
+
 ## [0.28.0] – 2026-12-17
 
 ### Geändert
