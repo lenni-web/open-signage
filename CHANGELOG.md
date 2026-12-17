@@ -8,6 +8,8 @@ Die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+## [0.28.1] – 2026-12-17
+
 ### Behoben
 
 - Auf einem Display sprang die Verwaltung beim Öffnen von **Einstellungen**
