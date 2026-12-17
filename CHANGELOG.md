@@ -8,6 +8,8 @@ Die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+## [0.28.0] – 2026-12-17
+
 ### Geändert
 
 - Die Display-Übersicht des Controllers hat einen eigenen Menüpunkt
