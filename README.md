@@ -194,7 +194,7 @@ Moduswechsel. Inhalts-, Playlist-, Mediathek- und zentrale Einstellungsänderung
 werden zusätzlich serverseitig blockiert. Bestehende Rollen werden automatisch
 von `master` auf `controller` und von `slave` auf `display` migriert.
 
-Auf dem Controller zeigt **System → Display-Übersicht** alle gekoppelten
+Auf dem Controller zeigt der eigene Menüpunkt **Displays** (Display-Übersicht) alle gekoppelten
 Displays auf einen Blick: aktueller Inhalt, Erreichbarkeit, Version,
 Temperatur, freier Speicher, Uhrzeit und Synchronisationsstatus. Displays
 melden ihren Zustand minütlich, bei geöffneter Übersicht alle 10 Sekunden;

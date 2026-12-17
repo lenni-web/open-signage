@@ -58,6 +58,10 @@ def test_admin_contains_system_navigation_and_update_controls():
     assert 'id="library-search"' in admin
     assert 'id="library-bulk-add"' in admin
     assert 'id="monitoring-summary"' in admin
+    assert 'data-page="displays-page"' in admin
+    displays_page = admin.split('id="displays-page"', 1)[1].split('id="settings-page"', 1)[0]
+    assert 'id="display-overview"' in displays_page
+    assert 'id="display-overview"' not in admin.split('id="system-page"', 1)[1]
     assert 'id="monitoring-refresh"' in admin
     assert 'id="display-control-form"' in admin
     assert 'name="resolution_mode"' in admin

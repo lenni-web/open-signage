@@ -8,6 +8,12 @@ Die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### Geändert
+
+- Die Display-Übersicht des Controllers hat einen eigenen Menüpunkt
+  **Displays** und steht nicht mehr unter **System**. Der Menüpunkt erscheint
+  nur auf einem Controller.
+
 ## [0.27.1] – 2026-12-10
 
 ### Behoben

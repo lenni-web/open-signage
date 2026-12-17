@@ -38,6 +38,11 @@ function applyDeviceMode(mode) {
   document.body.dataset.mode = mode;
   const displayMode = mode === "display";
   document.querySelectorAll('.nav-button[data-page="content-page"], .nav-button[data-page="library-page"], .nav-button[data-page="forwarding-page"]').forEach(item => { item.hidden = displayMode; });
+  const displaysButton = document.querySelector('.nav-button[data-page="displays-page"]');
+  displaysButton.hidden = mode !== "controller";
+  if (mode !== "controller" && !displayMode && displaysButton.classList.contains("active")) {
+    document.querySelector('.nav-button[data-page="content-page"]').click();
+  }
   ["#screen-settings-form", "#storage-cleanup", "#storage-orphan-cleanup", "#backup-create", "#backup-restore-form", "#display-control-form"]
     .forEach(selector => { const item = document.querySelector(selector); if (item) item.hidden = displayMode; });
   if (displayMode && !wasDisplay) {
@@ -63,7 +68,7 @@ async function loadSettings() {
 }
 
 async function openSystemPage() {
-  const loaders = [loadSystemInfo(), loadMonitoring(), loadStorage(), loadDisplayOverview()];
+  const loaders = [loadSystemInfo(), loadMonitoring(), loadStorage()];
   if (currentSession.is_admin) loaders.push(loadUpdateStatus(), loadApplicationUpdateStatus(), loadSecurityStatus());
   await Promise.all(loaders);
 }
@@ -129,6 +134,8 @@ document.querySelectorAll(".nav-button").forEach((button) => {
     window.history.replaceState(null, "", `#${button.dataset.page.replace(/-page$/, "")}`);
     if (button.dataset.page === "system-page") {
       await openSystemPage();
+    } else if (button.dataset.page === "displays-page") {
+      await loadDisplayOverview();
     } else if (button.dataset.page === "settings-page") {
       await openSettingsPage();
     } else if (button.dataset.page === "forwarding-page") {

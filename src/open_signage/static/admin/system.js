@@ -479,10 +479,10 @@ document.querySelector("#display-overview-refresh").addEventListener("click", lo
 // Bei geöffneter Übersicht regelmäßig aktualisieren – nicht, während eine Auswahl bedient wird.
 window.setInterval(() => {
   const list = document.querySelector("#display-overview-list");
-  if (document.querySelector("#system-page").hidden || document.querySelector("#admin-app").hidden ||
+  if (document.querySelector("#displays-page").hidden || document.querySelector("#admin-app").hidden ||
       document.querySelector("#display-overview").hidden || list.contains(document.activeElement)) return;
   loadDisplayOverview();
-}, 15000);
+}, 5000);
 document.querySelectorAll("[data-display-command]").forEach(button => {
   button.addEventListener("click", () => sendDisplayCommand(button.dataset.displayCommand));
 });
@@ -522,7 +522,6 @@ window.setInterval(() => {
     loadUpdateStatus();
     loadApplicationUpdateStatus();
     loadMonitoring();
-    if (currentDeviceMode === "controller") loadDisplayOverview();
   }
   if (!document.querySelector("#settings-page").hidden) {
     loadDisplayControl();
