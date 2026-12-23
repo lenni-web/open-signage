@@ -25,6 +25,7 @@ def test_mediamtx_config_matches_device_role(tmp_path: Path, monkeypatch):
     initialize()
     set_setting("device_role", "controller")
     config = live.render_config()
+    assert "moq: false" in config
     assert f'pass: "{get_setting("live_publish_password")}"' in config
     assert "action: publish" in config and "source: publisher" in config
     assert "ips: ['127.0.0.1', '::1']" in config

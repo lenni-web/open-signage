@@ -2,11 +2,11 @@
 set -euo pipefail
 
 readonly REQUEST="/var/lib/open-signage/system-action-request"
-readonly MEDIAMTX_VERSION="v1.21.4"
+readonly MEDIAMTX_VERSION="v1.22.1"
 # SHA-256 aus checksums.sha256 des MediaMTX-Releases, je Architektur.
 declare -A MEDIAMTX_SHA256=(
-  [arm64]="47784081da54c0608ea4dc359f5cfb19880209434769c532b3ed3a67ea99c29d"
-  [amd64]="be0c05d9c8af8338116977e7f1c3fcb409fbf882075e5ab075cf8baad76a59d2"
+  [arm64]="8e87db9faa4f875a1edbae708cfc817ded30ea24a0a249a7f30ae46015d53bf7"
+  [amd64]="654fefeaefacec7af6b439ab918cddef24189111a50a6df23ee29aa0c0c31d13"
 )
 readonly MEDIAMTX_DIR="/usr/local/lib/open-signage"
 readonly MEDIAMTX_UNIT="/etc/systemd/system/open-signage-mediamtx.service"

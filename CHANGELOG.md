@@ -14,6 +14,16 @@ Die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
   **deaktivieren** und wieder **aktivieren**, ohne es zu löschen. Adresse,
   Stream-Key und Ton-Einstellung bleiben erhalten.
 
+### Sicherheit
+
+- Live-Server MediaMTX auf 1.22.1 aktualisiert. Behoben sind damit ein
+  möglicher Absturz über Media-over-QUIC (MoQ) und eine offene Weiterleitung.
+- Das nicht genutzte Protokoll MoQ ist im Live-Server abgeschaltet.
+
+### Geändert
+
+- Mitgelieferte Bibliothek HLS.js auf 1.7.5 aktualisiert.
+
 ## [0.28.1] – 2026-12-17
 
 ### Behoben

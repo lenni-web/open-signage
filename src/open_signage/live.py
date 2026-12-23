@@ -78,6 +78,7 @@ def render_config() -> str:
         "rtmp: false",
         "hls: false",
         "srt: false",
+        "moq: false",
         f"rtsp: {'false' if display else 'true'}",
         f"rtspAddress: :{RTSP_PORT}",
         "webrtc: true",
