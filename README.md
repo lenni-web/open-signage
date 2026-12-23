@@ -580,6 +580,9 @@ OBS ──WHIP──▶ Live-Server (Controller) ──▶ Displays (RTSP, gerin
   (abschaltbar). Bei Aussetzern helfen die Ton-Verarbeitungen „Lücken mit
   Stille füllen“ oder „Gleichmäßige Zeitstempel“; „Höhere AAC-Bitrate“ nutzt
   256 statt 160 kbit/s.
+- **Deaktivieren** schaltet die Weiterleitung an ein Ziel vorübergehend ab,
+  auch während OBS sendet; **Aktivieren** schaltet sie wieder ein. Die
+  Einstellungen des Ziels bleiben erhalten, die anderen Ziele laufen weiter.
 - **Testen** prüft Erreichbarkeit und RTMP-Handshake, ohne Video zu senden; der
   Stream-Key lässt sich erst beim echten Senden prüfen. **Protokoll** zeigt
   Ereignisse und `ffmpeg`-Meldungen mit maskiertem Stream-Key.

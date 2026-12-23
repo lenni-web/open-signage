@@ -91,6 +91,14 @@ def test_api_requires_login_hides_secrets_and_is_blocked_on_displays(tmp_path: P
         assert client.get(f"/api/forwarding/targets/{target['id']}/log").json()["lines"]
         assert client.post(f"/api/forwarding/targets/{target['id']}/restart").status_code == 200
         assert client.post("/api/forwarding/test", json={"id": "nope"}).status_code == 404
+        # Der Schalter in der Liste sendet nur „enabled“; alles andere bleibt erhalten.
+        url = f"/api/forwarding/targets/{target['id']}"
+        before = client.get("/api/forwarding").json()["targets"][0]
+        for enabled in (False, True):
+            changed = client.put(url, json={"enabled": enabled}).json()
+            assert changed["enabled"] is enabled
+            for key in ("name", "url", "has_secret", "audio_mode", "audio_aac"):
+                assert changed[key] == before[key]
         assert client.post("/api/forwarding/test", json={"name": "x", "url": "http://x"}).status_code == 422
 
         set_setting("device_role", "display")

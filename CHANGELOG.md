@@ -8,6 +8,12 @@ Die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### Hinzugefügt
+
+- Unter **Livestream** lässt sich jedes Weiterleitungsziel direkt in der Liste
+  **deaktivieren** und wieder **aktivieren**, ohne es zu löschen. Adresse,
+  Stream-Key und Ton-Einstellung bleiben erhalten.
+
 ## [0.28.1] – 2026-12-17
 
 ### Behoben

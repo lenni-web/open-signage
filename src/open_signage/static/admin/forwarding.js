@@ -87,6 +87,7 @@ function buildForwardingCard(id) {
     actions.append(item);
     return item;
   };
+  card.toggle = button("Deaktivieren");
   card.test = button("Testen");
   card.logButton = button("Protokoll");
   const edit = button("Bearbeiten");
@@ -97,6 +98,19 @@ function buildForwardingCard(id) {
   card.log.hidden = true;
   card.root.append(header, card.error, actions, card.checks, card.log);
 
+  card.toggle.addEventListener("click", async () => {
+    const enabled = !card.target.enabled;
+    card.toggle.disabled = true;
+    try {
+      // Nur den Schalter senden – Adresse, Stream-Key und Ton bleiben unverändert.
+      await api(`/api/forwarding/targets/${id}`, {
+        method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ enabled }),
+      });
+      notify(enabled ? "Ziel aktiviert" : "Ziel deaktiviert");
+      await loadForwarding();
+    } catch (error) { notify(error.message, true); }
+    finally { card.toggle.disabled = false; }
+  });
   card.test.addEventListener("click", () => runForwardingTest({ id }, id, () => updateForwardingChecks(card)));
   edit.addEventListener("click", () => openForwardingDialog(card.target));
   card.restart.addEventListener("click", async () => {
@@ -137,6 +151,7 @@ function updateForwardingCard(card, target) {
     ? ` · ${(target.status.bitrate_kbps / 1000).toFixed(1)} Mbit/s` : "";
   card.pill.textContent = label + rate;
   card.pill.className = `live-signal ${state}`;
+  card.toggle.textContent = target.enabled ? "Deaktivieren" : "Aktivieren";
   card.restart.disabled = !target.enabled;
   updateForwardingChecks(card);
 }
