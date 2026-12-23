@@ -8,6 +8,8 @@ Die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+## [0.29.0] – 2026-12-23
+
 ### Hinzugefügt
 
 - Unter **Livestream** lässt sich jedes Weiterleitungsziel direkt in der Liste
