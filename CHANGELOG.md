@@ -8,6 +8,15 @@ Die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### Behoben
+
+- Beim Start oder während einer Live-Übertragung konnte die bereits
+  vorgeladene nächste Folie kurz aufblitzen.
+- Neben Bildern, die den Bildschirm nicht ganz füllen, schien die nächste
+  Folie durch.
+- Auf Displays beendet eine einzelne fehlgeschlagene Abfrage beim Controller
+  die Live-Übernahme nicht mehr; der letzte Stand gilt bis zu 15 Sekunden.
+
 ## [0.29.0] – 2026-12-23
 
 ### Hinzugefügt

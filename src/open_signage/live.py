@@ -26,6 +26,7 @@ RTSP_PORT = 8554
 # Schonfrist, damit kurze Aussetzer in OBS die Wiedergabe nicht abbrechen.
 AUTO_END_GRACE = timedelta(seconds=20)
 CONTROLLER_STATE_TTL = 2.0
+CONTROLLER_OUTAGE_GRACE = 15  # Sekunden, die der letzte Stand bei Abfragefehlern gilt
 
 _controller_cache: dict = {"at": 0.0, "state": None}
 _controller_lock = threading.Lock()
@@ -331,21 +332,27 @@ def _controller_state() -> dict:
     controller = (get_setting("controller_url") or get_setting("master_url") or "").rstrip("/") + "/"
     token = get_setting("sync_device_token") or ""
     state = {"server_running": False, "available": False, "takeover": False, "sound": True, "announcement": None}
+    reached_at = None
     if controller.startswith(("http://", "https://")) and token:
         request = urllib.request.Request(urljoin(controller, "api/sync/live"),
                                          headers={"Authorization": f"Bearer {token}"})
         try:
             with urllib.request.urlopen(request, timeout=2) as response:
                 remote = json.load(response)
+            reached_at = time.monotonic()
             state = {"server_running": bool(remote.get("server_running")),
                      "available": bool(remote.get("available")),
                      "takeover": bool(remote.get("takeover")),
                      "sound": bool(remote.get("sound", True)),
                      "announcement": _clean_announcement(remote.get("announcement"))}
         except (OSError, ValueError):
-            pass
+            # Eine einzelne verlorene Abfrage darf die Live-Übernahme nicht unterbrechen.
+            with _controller_lock:
+                last_reached = _controller_cache.get("reached_at")
+                if last_reached is not None and time.monotonic() - last_reached <= CONTROLLER_OUTAGE_GRACE:
+                    state, reached_at = _controller_cache["state"], last_reached
     with _controller_lock:
-        _controller_cache.update(at=time.monotonic(), state=state)
+        _controller_cache.update(at=time.monotonic(), state=state, reached_at=reached_at)
     return state
 
 

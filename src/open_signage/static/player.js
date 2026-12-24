@@ -134,7 +134,10 @@ function transitionTo(elements, ready, options = {}) {
   const transitionDuration = transitionMs;
   const generation = ++transitionGeneration;
   const nextElements = Array.isArray(elements) ? elements : [elements];
-  const previousElements = [...stage.children];
+  // Noch nicht eingeblendete Folien verwerfen: Als Ausgangsfolie behandelt lägen sie
+  // über der sichtbaren und blitzten auf. Bereits ausblendende räumt ihr eigener Wechsel weg.
+  stage.querySelectorAll(":scope > .player-preparing:not([data-revealed])").forEach(element => element.remove());
+  const previousElements = [...stage.children].filter(element => !element.classList.contains("player-leaving"));
   const previousHls = activeHls;
   const previousLive = activeLive;
   previousElements.forEach(element => {
@@ -151,8 +154,11 @@ function transitionTo(elements, ready, options = {}) {
     .then((result) => {
       if (result === "timeout") sendHeartbeat("error", "Inhalt wurde nicht rechtzeitig bereit und wird ohne Vorbereitung gezeigt.");
       if (generation !== transitionGeneration) {
-        nextElements.forEach(element => element.remove());
-        previousElements.forEach(element => element.classList.remove("player-transition-source"));
+        // Ein vorbereitetes Video kann schon laufen und wäre sonst noch zu hören.
+        nextElements.forEach(element => {
+          element.querySelectorAll("video").forEach(video => video.pause());
+          element.remove();
+        });
         options.hls?.destroy();
         options.live?.close();
         return;
@@ -160,6 +166,7 @@ function transitionTo(elements, ready, options = {}) {
       activeHls = options.hls || null;
       activeLive = options.live || null;
       options.beforeVisible?.();
+      nextElements.forEach(element => { element.dataset.revealed = "true"; });
       window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
         previousElements.forEach(element => element.classList.add("player-leaving"));
       }));

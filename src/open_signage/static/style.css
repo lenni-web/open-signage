@@ -403,6 +403,8 @@ button:disabled { cursor: default; opacity: .35; }
   width: 100vw;
   height: 100vh;
   overflow: hidden;
+  /* Deckend, damit die vorgeladene Folie nicht neben schmaleren Bildern durchscheint. */
+  background: black;
   transform: translateZ(0);
   backface-visibility: hidden;
   will-change: opacity;
@@ -428,7 +430,7 @@ button:disabled { cursor: default; opacity: .35; }
   opacity: 1;
   transition: opacity var(--player-transition-ms, 4000ms) cubic-bezier(.3, 0, .7, 1);
 }
-.player-transition-source.player-leaving { opacity: 0; }
+.player-transition-source.player-leaving { z-index: 3; opacity: 0; }
 .content-image { background: transparent; }
 .text-slide {
   position: relative;

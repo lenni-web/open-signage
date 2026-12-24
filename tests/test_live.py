@@ -143,6 +143,17 @@ def test_controller_shares_live_state_and_read_access_with_displays(tmp_path: Pa
     assert live.player_state() == {"available": True, "takeover": True, "sound": True}
     assert requested == [("http://controller.local:8080/api/sync/live", "Bearer device-token")]
 
+    # Ein kurzer Aussetzer behält den letzten Stand, ein längerer beendet die Übernahme.
+    def unreachable(request, timeout=0):
+        raise OSError("weg")
+
+    monkeypatch.setattr("open_signage.live.urllib.request.urlopen", unreachable)
+    live._controller_cache["at"] = 0.0
+    assert live.player_state()["takeover"] is True
+    live._controller_cache["at"] = 0.0
+    live._controller_cache["reached_at"] -= live.CONTROLLER_OUTAGE_GRACE + 1
+    assert live.player_state()["takeover"] is False
+
 
 def test_live_content_survives_lossless_table_upgrade(tmp_path: Path, monkeypatch):
     monkeypatch.setenv("OPEN_SIGNAGE_DATA_DIR", str(tmp_path))
