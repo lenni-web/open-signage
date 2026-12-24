@@ -8,6 +8,8 @@ Die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+## [0.29.1] – 2026-12-24
+
 ### Behoben
 
 - Beim Start oder während einer Live-Übertragung konnte die bereits
