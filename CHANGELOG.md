@@ -8,6 +8,8 @@ Die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+## [0.29.3] – 2026-12-30
+
 ### Hinzugefügt
 
 - Die Karte **Uhr und Countdown** zeigt beim Einstellen eine Vorschau, wie die
