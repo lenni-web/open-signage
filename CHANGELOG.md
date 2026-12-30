@@ -8,6 +8,8 @@ Die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+## [0.29.2] – 2026-12-30
+
 ### Hinzugefügt
 
 - Unter **Inhalte** lassen sich mehrere Dateien auf einmal hochladen, auch in
