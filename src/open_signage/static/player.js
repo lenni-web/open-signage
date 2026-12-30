@@ -623,34 +623,8 @@ function showAnnouncement(item) {
 // Dauer-Einblendung: Uhr, Datum und Countdown in einer Ecke, nach der Uhr des Servers.
 let overlayConfig = {};
 
-function countdownText(seconds) {
-  const two = value => String(value).padStart(2, "0");
-  const days = Math.floor(seconds / 86400);
-  const hours = Math.floor(seconds / 3600) % 24;
-  const minutes = Math.floor(seconds / 60) % 60;
-  if (days) return `${days} ${days === 1 ? "Tag" : "Tagen"} ${hours} Std.`;
-  return hours ? `${hours}:${two(minutes)}:${two(seconds % 60)}` : `${minutes}:${two(seconds % 60)}`;
-}
-
 function renderOverlay() {
-  const box = document.querySelector("#overlay");
-  const now = new Date(Date.now() + syncConfig.offset);
-  const remaining = Math.ceil((new Date(overlayConfig.countdown_to || 0) - now) / 1000);
-  const lines = {
-    "#overlay-clock": overlayConfig.clock
-      ? now.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) : "",
-    "#overlay-date": overlayConfig.date
-      ? now.toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" }) : "",
-    "#overlay-countdown": remaining > 0
-      ? `${overlayConfig.countdown_label || "Beginn"} in ${countdownText(remaining)}` : "",
-  };
-  for (const [selector, text] of Object.entries(lines)) {
-    const element = box.querySelector(selector);
-    element.textContent = text;
-    element.hidden = !text;
-  }
-  box.hidden = !Object.values(lines).some(Boolean);
-  box.className = `overlay overlay-${overlayConfig.position || "top-right"}`;
+  drawOverlay(document.querySelector("#overlay"), overlayConfig, new Date(Date.now() + syncConfig.offset));
 }
 
 function applyLiveState(nextState) {

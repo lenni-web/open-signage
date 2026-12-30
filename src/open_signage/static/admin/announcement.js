@@ -61,8 +61,29 @@ async function loadOverlay() {
     fields.position.value = overlay.position;
     fields.countdown_label.value = overlay.countdown_label;
     fields.countdown_to.value = localDateTimeValue(overlay.countdown_to);
+    previewOverlay();
   } catch (error) { notify(error.message, true); }
 }
+
+// Vorschau der noch nicht gespeicherten Eingaben, im selben Aussehen wie auf dem Player.
+function previewOverlay() {
+  const fields = document.querySelector("#overlay-form").elements;
+  const box = document.querySelector("#overlay-preview");
+  drawOverlay(box, {
+    clock: fields.clock.checked, date: fields.date.checked, position: fields.position.value,
+    countdown_to: fields.countdown_to.value, countdown_label: fields.countdown_label.value.trim(),
+  }, new Date());
+  const past = fields.countdown_to.value && new Date(fields.countdown_to.value) <= new Date();
+  const note = document.querySelector("#overlay-preview-note");
+  note.textContent = past ? "Der Countdown-Zeitpunkt ist vorbei, er wird nicht mehr angezeigt."
+    : box.hidden ? "Es wird nichts eingeblendet." : "";
+  note.hidden = !note.textContent;
+}
+
+document.querySelector("#overlay-form").addEventListener("input", previewOverlay);
+window.setInterval(() => {
+  if (!document.querySelector("#content-page").hidden) previewOverlay();
+}, 1000);
 
 document.querySelector("#overlay-form").addEventListener("submit", async (event) => {
   event.preventDefault();

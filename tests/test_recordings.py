@@ -17,6 +17,13 @@ from open_signage.main import app
 from helpers import PROJECT_ROOT
 
 
+@pytest.fixture(autouse=True)
+def plenty_of_disk_space(monkeypatch):
+    """Sonst löscht ``cleanup`` auf einem vollen Entwicklerrechner mehr Aufnahmen als erwartet."""
+    usage = shutil.disk_usage(".")._replace(total=100 * 1024**3, used=0, free=100 * 1024**3)
+    monkeypatch.setattr(recordings.shutil, "disk_usage", lambda path: usage)
+
+
 def _recording(name: str, age_seconds: float = 3600, content: bytes = b"mp4") -> Path:
     folder = recordings.recordings_dir()
     folder.mkdir(parents=True, exist_ok=True)

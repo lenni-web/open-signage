@@ -137,6 +137,13 @@
       </label>
       <div class="announcement-actions"><button>Speichern</button></div>
     </form>
+    <span class="eyebrow">Vorschau</span>
+    <div class="overlay-preview">
+      <div id="overlay-preview" class="overlay" hidden>
+        <strong class="overlay-clock"></strong><span class="overlay-date"></span><span class="overlay-countdown"></span>
+      </div>
+    </div>
+    <p id="overlay-preview-note" class="schedule-note" hidden></p>
   </section>
   <section id="live-card" class="card live-card">
     <div class="section-heading">
@@ -953,6 +960,7 @@
     </form>
   </dialog>
   <div id="message" role="status" aria-live="polite"></div>
+  <script src="/static/overlay.js?v=@@VERSION@@"></script>
   <script src="/static/admin/core.js?v=@@VERSION@@"></script>
   <script src="/static/admin/content.js?v=@@VERSION@@"></script>
   <script src="/static/admin/library.js?v=@@VERSION@@"></script>
