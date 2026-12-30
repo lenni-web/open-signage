@@ -247,24 +247,14 @@ document.querySelector("#upload-form").addEventListener("submit", async (event) 
   uploadWarning.hidden = true;
   try {
     const progress = uploadProgress(event.target);
-    const item = await uploadWithProgress("/api/content/upload", new FormData(event.target), progress.update);
+    const { items, failures } = await uploadFiles("/api/content/upload", event.target, progress.update);
     progress.finish();
     event.target.reset();
     await load();
-    if (item.compatibility?.warnings?.length) {
-      const list = uploadWarning.querySelector("ul");
-      list.replaceChildren();
-      item.compatibility.warnings.forEach((warning) => {
-        const entry = document.createElement("li");
-        entry.textContent = warning;
-        list.append(entry);
-      });
-      uploadWarning.querySelector("p").textContent = item.compatibility.recommendation;
-      uploadWarning.hidden = false;
-      notify("Medium hochgeladen – bitte Formatwarnung beachten", true);
-    } else {
-      notify("Medium hochgeladen und Videoformat geprüft");
-    }
+    const warned = showCompatibility(uploadWarning, items);
+    if (failures.length) notify(failures.join(" · "), true, 10000);
+    else if (warned) notify("Hochgeladen – bitte Formatwarnung beachten", true);
+    else notify(items.length > 1 ? `${items.length} Medien hochgeladen` : "Medium hochgeladen und Videoformat geprüft");
   } catch (error) {
     notify(error.message, true);
   } finally {

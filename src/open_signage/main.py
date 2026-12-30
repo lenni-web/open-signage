@@ -1,13 +1,14 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import os
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
-from . import forwarding, live, recordings
+from . import forwarding, live, pdf_pages, recordings
 from .accounts import ensure_initial_admin
 from .backup import automatic_backup_if_due
 from .database import initialize, integrity_check_if_due
@@ -20,12 +21,13 @@ from .sync import poll_controller_command, report_status_to_controller, safe_syn
 from .version import __version__
 
 
-def cleanup_recordings() -> None:
-    """Behält die letzten Aufnahmen; Dateifehler dürfen die Wartung nicht beenden."""
+async def run_safely(function) -> None:
+    """Führt eine Wartungsaufgabe aus. Ein Fehler (etwa volle Platte) wird protokolliert
+    und beendet weder die Wartungsschleife noch den Start der Anwendung."""
     try:
-        recordings.cleanup()
-    except OSError:
-        pass
+        await asyncio.to_thread(function)
+    except Exception:
+        logging.getLogger("uvicorn.error").exception("Wartungsaufgabe %s fehlgeschlagen", function.__name__)
 
 
 @asynccontextmanager
@@ -40,28 +42,29 @@ async def lifespan(app: FastAPI):
     device_mode()
     live.write_config()
     live.request_server_setup()
-    integrity_check_if_due()
-    await asyncio.to_thread(automatic_backup_if_due)
+    await run_safely(integrity_check_if_due)
+    await run_safely(automatic_backup_if_due)
     async def database_maintenance() -> None:
         ticks = 0
         while True:
             await asyncio.sleep(60)
             ticks += 1
             if device_mode() == "display":
-                await asyncio.to_thread(safe_sync_from_controller)
-                await asyncio.to_thread(report_status_to_controller)
+                await run_safely(safe_sync_from_controller)
+                await run_safely(report_status_to_controller)
             else:
-                await asyncio.to_thread(cleanup_recordings)
+                await run_safely(recordings.cleanup)
             if ticks >= 24 * 60:
                 ticks = 0
-                await asyncio.to_thread(integrity_check_if_due)
-                await asyncio.to_thread(automatic_backup_if_due)
+                await run_safely(integrity_check_if_due)
+                await run_safely(automatic_backup_if_due)
+                await run_safely(pdf_pages.prune)
     async def controller_commands() -> None:
         # Displays fragen alle 10 Sekunden nach Befehlen des Controllers (Update, Neustart, Bildschirm).
         while True:
             await asyncio.sleep(10)
             if device_mode() == "display":
-                await asyncio.to_thread(poll_controller_command)
+                await run_safely(poll_controller_command)
     maintenance_task = asyncio.create_task(database_maintenance())
     command_task = asyncio.create_task(controller_commands())
     # Weiterleitung des OBS-Streams an RTMP-Ziele (z. B. Owncast).

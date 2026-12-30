@@ -160,8 +160,9 @@ SQLite-Onlinekopie. Automatische Sicherungen bewahren sieben tägliche Stände u
 bis zu vier zusätzliche Wochenstände auf. Auf der Systemseite können manuelle
 Backups wahlweise mit allen Medien erzeugt, heruntergeladen und wiederhergestellt
 werden. Vor jeder Wiederherstellung wird automatisch eine vollständige
-Sicherheitssicherung des aktuellen Zustands angelegt. Nach einem Restore sollte
-der Open-Signage-Dienst neu gestartet werden.
+Sicherheitssicherung des aktuellen Zustands angelegt. Ein älteres Backup wird
+beim Wiederherstellen sofort auf den aktuellen Datenbankstand gebracht; ein
+Neustart ist nicht nötig.
 
 ### Controller und Displays
 
@@ -301,10 +302,12 @@ dies automatisch.
 ### PDF-Dokumente
 
 PDF-Dateien können wie Bilder oder Videos hochgeladen, sortiert und mit einer
-Anzeigedauer versehen werden. Der Player öffnet das Dokument im integrierten
-Chromium-PDF-Viewer ohne Werkzeugleisten und passt es an die Bildschirmbreite
-an. Mehrseitige Dokumente werden als zusammenhängende Dokumentansicht
-dargestellt; die einzelnen Seiten werden nicht automatisch weitergeblättert.
+Anzeigedauer versehen werden. Der Player blättert sie Seite für Seite durch und
+zeigt jede Seite vollständig; die Anzeigedauer gilt **je Seite**, höchstens die
+ersten 100 Seiten. Die Seitenbilder erzeugt jedes Gerät selbst mit `pdftoppm`
+(Paket `poppler-utils`, wird bei Installation und Update eingerichtet). Fehlt es
+oder lässt sich ein Dokument nicht rendern, zeigt der Player das PDF im
+Chromium-Viewer ohne Blättern.
 
 ## Lokal starten
 

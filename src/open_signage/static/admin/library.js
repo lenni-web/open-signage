@@ -195,21 +195,13 @@ document.querySelector("#library-upload-form").addEventListener("submit", async 
   warning.hidden = true;
   try {
     const progress = uploadProgress(event.target);
-    const item = await uploadWithProgress("/api/media-library", new FormData(event.target), progress.update);
+    const { items, failures } = await uploadFiles("/api/media-library", event.target, progress.update);
     progress.finish();
     event.target.reset();
     await loadLibrary();
-    if (item.compatibility?.warnings?.length) {
-      const list = warning.querySelector("ul");
-      list.replaceChildren(...item.compatibility.warnings.map(text => {
-        const entry = document.createElement("li");
-        entry.textContent = text;
-        return entry;
-      }));
-      warning.querySelector("p").textContent = item.compatibility.recommendation;
-      warning.hidden = false;
-    }
-    notify("Medium in der Mediathek gespeichert");
+    showCompatibility(warning, items);
+    if (failures.length) notify(failures.join(" · "), true, 10000);
+    else notify(items.length > 1 ? `${items.length} Medien in der Mediathek gespeichert` : "Medium in der Mediathek gespeichert");
   } catch (error) { notify(error.message, true); }
   finally { button.disabled = false; }
 });

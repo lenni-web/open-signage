@@ -620,6 +620,39 @@ function showAnnouncement(item) {
   if (text.textContent !== item.text) text.textContent = item.text;
 }
 
+// Dauer-Einblendung: Uhr, Datum und Countdown in einer Ecke, nach der Uhr des Servers.
+let overlayConfig = {};
+
+function countdownText(seconds) {
+  const two = value => String(value).padStart(2, "0");
+  const days = Math.floor(seconds / 86400);
+  const hours = Math.floor(seconds / 3600) % 24;
+  const minutes = Math.floor(seconds / 60) % 60;
+  if (days) return `${days} ${days === 1 ? "Tag" : "Tagen"} ${hours} Std.`;
+  return hours ? `${hours}:${two(minutes)}:${two(seconds % 60)}` : `${minutes}:${two(seconds % 60)}`;
+}
+
+function renderOverlay() {
+  const box = document.querySelector("#overlay");
+  const now = new Date(Date.now() + syncConfig.offset);
+  const remaining = Math.ceil((new Date(overlayConfig.countdown_to || 0) - now) / 1000);
+  const lines = {
+    "#overlay-clock": overlayConfig.clock
+      ? now.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) : "",
+    "#overlay-date": overlayConfig.date
+      ? now.toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" }) : "",
+    "#overlay-countdown": remaining > 0
+      ? `${overlayConfig.countdown_label || "Beginn"} in ${countdownText(remaining)}` : "",
+  };
+  for (const [selector, text] of Object.entries(lines)) {
+    const element = box.querySelector(selector);
+    element.textContent = text;
+    element.hidden = !text;
+  }
+  box.hidden = !Object.values(lines).some(Boolean);
+  box.className = `overlay overlay-${overlayConfig.position || "top-right"}`;
+}
+
 function applyLiveState(nextState) {
   liveState = nextState;
   if (liveState.takeover && !liveTakeoverActive) {
@@ -640,11 +673,12 @@ async function refreshPlaylist() {
     const nextItems = await response.json();
     const nextSignature = signature(nextItems);
     if (nextSignature !== playlistSignature) {
-      const currentId = items[currentIndex]?.id;
+      // Die Seiten eines PDFs teilen sich die id; die Seitenzahl unterscheidet sie.
+      const current = items[currentIndex];
       items = nextItems;
       try { localStorage.setItem(CACHE_KEY, JSON.stringify(nextItems)); } catch (_) {}
       playlistSignature = nextSignature;
-      const preservedIndex = items.findIndex(item => item.id === currentId);
+      const preservedIndex = items.findIndex(item => item.id === current?.id && item.page === current?.page);
       if (syncActive()) {
         // Synchron zählt nur die Uhr: eine noch passende Folie bleibt stehen, sonst wird gesprungen.
         currentIndex = preservedIndex;
@@ -691,6 +725,8 @@ async function refreshPlayerConfig() {
     }
     if (config.live) applyLiveState(config.live);
     showAnnouncement(config.announcement);
+    overlayConfig = config.overlay || {};
+    renderOverlay();
     reloadForNewVersion(config.version);
   } catch (_) {}
 }
@@ -726,6 +762,7 @@ async function startPlayer() {
   window.setInterval(refreshPlayerConfig, 2000);
   window.setInterval(() => sendHeartbeat(), 10000);
   window.setInterval(checkStalledPlayback, 5000);
+  window.setInterval(renderOverlay, 1000);
 }
 document.querySelector("#player-pair-form").addEventListener("submit", async event => {
   event.preventDefault();

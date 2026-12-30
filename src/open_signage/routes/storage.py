@@ -13,7 +13,9 @@ from pydantic import BaseModel
 
 from ..auth import require_system_login
 from ..backup import backup_dir, create_backup, list_backups, restore_backup, validate_backup
-from ..database import connect, data_dir, media_dir
+from .. import live
+from ..accounts import ensure_initial_admin
+from ..database import connect, data_dir, initialize, media_dir
 from ..media_files import file_sha256, referenced_media_files
 from .common import local_media_exists
 
@@ -83,11 +85,15 @@ def restore_uploaded_backup(
                 output.write(chunk)
         validate_backup(temporary)
         restore_backup(temporary)
+        # Ein älteres Backup sofort auf das aktuelle Schema bringen statt erst beim nächsten Start.
+        initialize()
+        ensure_initial_admin()
+        live.write_config()
     except (ValueError, zipfile.BadZipFile, json.JSONDecodeError) as error:
         raise HTTPException(status_code=415, detail=f"Ungültiges Backup: {error}") from error
     finally:
         file.file.close(); temporary.unlink(missing_ok=True)
-    return {"restored": True, "message": "Backup wiederhergestellt. Anwendung bitte neu starten."}
+    return {"restored": True, "message": "Backup wiederhergestellt."}
 
 
 @router.post("/api/system/storage/cleanup")

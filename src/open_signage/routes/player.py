@@ -7,11 +7,12 @@ from datetime import UTC, datetime
 from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, Field
 
-from .. import live
+from .. import live, pdf_pages
 from ..announcement import player_announcement
 from ..auth import authenticate, automatic_player_client, player_token, require_player, set_player_cookie
 from ..database import connect
 from ..display_control import display_config
+from ..overlay import load_overlay
 from ..playlist_sync import player_sync_state
 from ..version import __version__
 from .common import active_playlist_id, content_rows
@@ -67,11 +68,12 @@ def pair_player(payload: PlayerPairRequest, request: Request, response: Response
 
 @router.get("/api/player/content")
 def player_content(_: None = Depends(require_player)):
-    return content_rows(enabled_only=True)
+    return pdf_pages.expand(content_rows(enabled_only=True))
 
 
 @router.get("/api/player/config")
 def player_config(_: None = Depends(require_player)):
     return {"transition_ms": display_config().get("transition_ms", 4000), "live": live.player_state(),
             "announcement": player_announcement(), "version": __version__,
+            "overlay": load_overlay(),
             "sync": player_sync_state(active_playlist_id())}

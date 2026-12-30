@@ -8,6 +8,29 @@ Die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### Hinzugefügt
+
+- Unter **Inhalte** lassen sich mehrere Dateien auf einmal hochladen, auch in
+  die Mediathek. Eine abgelehnte Datei hält die übrigen nicht auf.
+- **Uhr und Countdown:** Uhrzeit, Datum und ein Countdown bis zu einem
+  Zeitpunkt lassen sich in einer Bildschirmecke auf allen Playern einblenden.
+
+### Geändert
+
+- PDF-Dokumente werden seitenweise durchgeblättert und jede Seite vollständig
+  gezeigt. Die Anzeigedauer gilt jetzt **je Seite**: Ein mehrseitiges PDF läuft
+  entsprechend länger. Neu benötigt wird das Paket `poppler-utils`; Installation
+  und Update richten es ein.
+
+### Behoben
+
+- Ein Fehler bei der Wartung, etwa bei voller Platte, beendet nicht mehr
+  dauerhaft die täglichen Backups und den Abgleich der Displays.
+- Ein fehlgeschlagenes automatisches Backup verhindert nicht mehr den Start.
+- Abgebrochene Backups bleiben nicht mehr als unvollständige Datei liegen und
+  zählen nicht als aktuelles Backup.
+- Nach dem Wiederherstellen eines älteren Backups ist kein Neustart mehr nötig.
+
 ## [0.29.1] – 2026-12-24
 
 ### Behoben

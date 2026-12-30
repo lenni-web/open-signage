@@ -11,6 +11,7 @@ from urllib.parse import urlparse
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 
+from .. import pdf_pages
 from ..auth import require_system_login
 from ..database import connect, media_dir
 from ..image_processing import optimize_image
@@ -107,6 +108,8 @@ def upload_content(
             metadata = {}
             thumbnail_source = None
 
+    if kind == "pdf":
+        pdf_pages.page_names(stored_name)  # schon jetzt rendern, nicht erst beim Abruf durch den Player
     playlist_id = active_playlist_id()
     with connect() as connection:
         media_id = None

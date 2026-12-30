@@ -1,4 +1,4 @@
-"""Sofortmeldung für alle Player setzen und zurücknehmen."""
+"""Einblendungen auf allen Playern: Sofortmeldung sowie Uhr, Datum und Countdown."""
 
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 
 from ..announcement import clear_announcement, local_announcement, set_announcement
 from ..auth import require_system_login
+from ..overlay import Overlay, load_overlay, save_overlay
 
 router = APIRouter()
 
@@ -32,3 +33,13 @@ def put_announcement(payload: AnnouncementCreate, _: None = Depends(require_syst
 def delete_announcement(_: None = Depends(require_system_login)):
     clear_announcement()
     return {"announcement": None}
+
+
+@router.get("/api/overlay")
+def get_overlay(_: None = Depends(require_system_login)):
+    return load_overlay()
+
+
+@router.put("/api/overlay")
+def put_overlay(payload: Overlay, _: None = Depends(require_system_login)):
+    return save_overlay(payload)

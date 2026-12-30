@@ -35,17 +35,32 @@ def create_backup(include_media: bool = False, automatic: bool = False) -> dict:
                 raise RuntimeError("Datenbankkopie ist nicht integer")
         manifest = {"format": 1, "created_at": datetime.now(UTC).isoformat(),
                     "include_media": include_media}
-        with zipfile.ZipFile(target, "w", compression=zipfile.ZIP_DEFLATED) as archive:
-            archive.write(snapshot, "database/open-signage.sqlite3")
-            archive.writestr("manifest.json", json.dumps(manifest))
-            for filename in CONFIG_FILES:
-                path = data_dir() / filename
-                if path.is_file(): archive.write(path, f"config/{filename}")
-            if include_media:
-                for path in media_dir().iterdir():
-                    if path.is_file(): archive.write(path, f"media/{path.name}")
+        # Erst vollständig schreiben, dann umbenennen: Ein abgebrochenes Backup darf
+        # weder in der Liste erscheinen noch als aktuelles automatisches Backup zählen.
+        remove_stale_parts()
+        partial = target.with_name(target.name + ".part")
+        try:
+            with zipfile.ZipFile(partial, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+                archive.write(snapshot, "database/open-signage.sqlite3")
+                archive.writestr("manifest.json", json.dumps(manifest))
+                for filename in CONFIG_FILES:
+                    path = data_dir() / filename
+                    if path.is_file(): archive.write(path, f"config/{filename}")
+                if include_media:
+                    for path in media_dir().iterdir():
+                        if path.is_file(): archive.write(path, f"media/{path.name}")
+            partial.replace(target)
+        finally:
+            partial.unlink(missing_ok=True)
     rotate_backups()
     return backup_info(target)
+
+
+def remove_stale_parts() -> None:
+    """Reste eines hart abgebrochenen Backups (Stromausfall) nach einem Tag entfernen."""
+    limit = (datetime.now(UTC) - timedelta(days=1)).timestamp()
+    for path in backup_dir().glob("*.part"):
+        if path.stat().st_mtime < limit: path.unlink(missing_ok=True)
 
 
 def backup_info(path: Path) -> dict:

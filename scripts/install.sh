@@ -140,6 +140,7 @@ if [[ "${PROFILE}" == "kiosk" ]]; then
     grim \
     iw \
     locales \
+    poppler-utils \
     python3 \
     python3-pip \
     python3-venv \
@@ -168,6 +169,7 @@ else
     curl \
     ffmpeg \
     iproute2 \
+    poppler-utils \
     python3 \
     python3-pip \
     python3-venv

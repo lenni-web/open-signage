@@ -22,6 +22,8 @@ EXPECTED_ROLES = {
     ("GET", "/api/announcement"): "viewer",
     ("PUT", "/api/announcement"): "editor",
     ("DELETE", "/api/announcement"): "editor",
+    ("GET", "/api/overlay"): "viewer",
+    ("PUT", "/api/overlay"): "editor",
     ("GET", "/api/content"): "viewer",
     ("POST", "/api/content/upload"): "editor",
     ("POST", "/api/content/text"): "editor",

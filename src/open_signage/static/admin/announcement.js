@@ -50,3 +50,33 @@ window.setInterval(() => {
   if (!document.querySelector("#content-page").hidden && !document.querySelector("#admin-app").hidden &&
       !document.querySelector("#announcement-clear").hidden) loadAnnouncement();
 }, 30000);
+
+// Uhr, Datum und Countdown als Dauer-Einblendung.
+async function loadOverlay() {
+  try {
+    const overlay = await api("/api/overlay");
+    const fields = document.querySelector("#overlay-form").elements;
+    fields.clock.checked = overlay.clock;
+    fields.date.checked = overlay.date;
+    fields.position.value = overlay.position;
+    fields.countdown_label.value = overlay.countdown_label;
+    fields.countdown_to.value = localDateTimeValue(overlay.countdown_to);
+  } catch (error) { notify(error.message, true); }
+}
+
+document.querySelector("#overlay-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const fields = event.target.elements;
+  try {
+    await api("/api/overlay", {
+      method: "PUT", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        clock: fields.clock.checked, date: fields.date.checked, position: fields.position.value,
+        countdown_label: fields.countdown_label.value.trim(),
+        // Die Verwaltung kann in einer anderen Zeitzone laufen als der Server.
+        countdown_to: fields.countdown_to.value ? new Date(fields.countdown_to.value).toISOString() : null,
+      }),
+    });
+    notify("Einblendung gespeichert");
+  } catch (error) { notify(error.message, true); }
+});

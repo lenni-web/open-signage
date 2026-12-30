@@ -74,6 +74,37 @@ function uploadProgress(form) {
   return { update: value => { progress.value = value; }, finish: () => { progress.hidden = true; } };
 }
 
+// Lädt alle gewählten Dateien nacheinander hoch, je eine Anfrage. Eine abgelehnte Datei
+// hält die übrigen nicht auf.
+async function uploadFiles(path, form, onProgress) {
+  const files = [...form.elements.file.files];
+  const items = [];
+  const failures = [];
+  for (const [index, file] of files.entries()) {
+    const data = new FormData(form);
+    data.set("file", file);
+    try {
+      items.push(await uploadWithProgress(path, data, percent =>
+        onProgress(Math.round((index * 100 + percent) / files.length))));
+    } catch (error) { failures.push(`${file.name}: ${error.message}`); }
+  }
+  return { items, failures };
+}
+
+// Formatwarnungen aller hochgeladenen Videos gesammelt anzeigen.
+function showCompatibility(box, items) {
+  const warned = items.filter(item => item.compatibility?.warnings?.length);
+  if (!warned.length) return false;
+  box.querySelector("ul").replaceChildren(...warned.flatMap(item => item.compatibility.warnings.map(text => {
+    const entry = document.createElement("li");
+    entry.textContent = items.length > 1 ? `${item.name}: ${text}` : text;
+    return entry;
+  })));
+  box.querySelector("p").textContent = warned[0].compatibility.recommendation;
+  box.hidden = false;
+  return true;
+}
+
 function localDateTimeValue(value) {
   if (!value) return "";
   const date = new Date(value);

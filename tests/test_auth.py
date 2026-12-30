@@ -53,7 +53,9 @@ def test_player_endpoints_require_device_token(tmp_path: Path, monkeypatch):
         sync = config.pop("sync")
         assert config == {
             "transition_ms": 4000, "live": {"available": False, "takeover": False, "sound": True},
-            "announcement": None, "version": __version__}
+            "announcement": None, "version": __version__,
+                "overlay": {"clock": False, "date": False, "position": "top-right",
+                            "countdown_label": "", "countdown_to": None}}
         assert sync["enabled"] is False and isinstance(sync["server_time"], int)
         assert client.post(
             "/api/player/heartbeat", json={"state": "idle"}, headers=headers
