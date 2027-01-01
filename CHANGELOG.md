@@ -8,6 +8,8 @@ Die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+## [0.29.4] – 2027-01-01
+
 ### Geändert
 
 - Die Vorschau der Karte **Uhr und Countdown** erscheint erst nach Klick auf
