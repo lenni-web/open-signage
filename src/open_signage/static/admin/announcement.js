@@ -81,6 +81,13 @@ function previewOverlay() {
 }
 
 document.querySelector("#overlay-form").addEventListener("input", previewOverlay);
+document.querySelector("#overlay-preview-toggle").addEventListener("click", (event) => {
+  const panel = document.querySelector("#overlay-preview-panel");
+  panel.hidden = !panel.hidden;
+  event.target.textContent = panel.hidden ? "Vorschau" : "Vorschau schließen";
+  event.target.setAttribute("aria-expanded", String(!panel.hidden));
+  previewOverlay();
+});
 window.setInterval(() => {
   if (!document.querySelector("#content-page").hidden) previewOverlay();
 }, 1000);

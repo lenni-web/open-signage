@@ -135,15 +135,19 @@
       <label>Countdown-Text
         <input name="countdown_label" maxlength="80" placeholder="Beginn">
       </label>
-      <div class="announcement-actions"><button>Speichern</button></div>
+      <div class="announcement-actions">
+        <button>Speichern</button>
+        <button id="overlay-preview-toggle" class="secondary" type="button" aria-expanded="false">Vorschau</button>
+      </div>
     </form>
-    <span class="eyebrow">Vorschau</span>
+    <div id="overlay-preview-panel" hidden>
     <div class="overlay-preview">
       <div id="overlay-preview" class="overlay" hidden>
         <strong class="overlay-clock"></strong><span class="overlay-date"></span><span class="overlay-countdown"></span>
       </div>
     </div>
     <p id="overlay-preview-note" class="schedule-note" hidden></p>
+    </div>
   </section>
   <section id="live-card" class="card live-card">
     <div class="section-heading">
